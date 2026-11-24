@@ -1,0 +1,6 @@
+{
+  "name": "Bakayise",
+  "description": "Registered parent company and product directory featuring Assistant, Examifying, Uncedo, and other everyday digital platforms under the Bakayise umbrella.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
