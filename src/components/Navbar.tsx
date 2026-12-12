@@ -8,10 +8,10 @@ export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinks = [
-    { label: 'Products', href: '#products' },
-    { label: 'Structure', href: '#structure' },
-    { label: 'Overview', href: '#overview' },
-    { label: 'Contact', href: '#contact' },
+    { label: 'Products', href: '/products' },
+    { label: 'About', href: '/about' },
+    { label: 'Konnector', href: '/products/konnector' },
+    { label: 'Contact', href: '/contact' },
   ];
 
   const handleLinkClick = () => {
@@ -23,7 +23,7 @@ export const Navbar: React.FC = () => {
       <div className="max-w-[1200px] mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Clean single-line Brand Wordmark */}
         <a
-          href="#top"
+          href="/"
           className="flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] rounded-md px-1 -ml-1"
         >
           <img
@@ -56,7 +56,7 @@ export const Navbar: React.FC = () => {
         {/* Zone 3: 1 primary action */}
         <div className="flex items-center gap-3 shrink-0">
           <a
-            href="#contact"
+            href="/contact"
             className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white bg-[#0F1B24] hover:bg-[#084C61] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] focus-visible:ring-offset-2"
           >
             Partner Inquiry
@@ -90,7 +90,7 @@ export const Navbar: React.FC = () => {
             ))}
           </nav>
           <a
-            href="#contact"
+            href="/contact"
             onClick={handleLinkClick}
             className="block w-full text-center px-4 py-2.5 text-sm font-medium text-white bg-[#0F1B24] hover:bg-[#084C61] rounded-lg transition-colors"
           >

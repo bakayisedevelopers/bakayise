@@ -4,11 +4,13 @@ import {
   ExternalLink,
   Globe,
   Mail,
+  Phone,
   RefreshCw,
   Users,
   X,
 } from 'lucide-react';
 import { BakayiseProduct } from '../data/products';
+import { BUSINESS_DETAILS } from '../data/business';
 
 interface ProductDetailModalProps {
   product: BakayiseProduct | null;
@@ -170,8 +172,16 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </button>
                 </div>
                 <div className="flex items-center gap-2.5 text-slate-600">
+                  <Phone className="w-4 h-4 text-slate-400 shrink-0" />
+                  <a className="text-[#007A87] hover:underline" href={`tel:${BUSINESS_DETAILS.phone}`}>
+                    {BUSINESS_DETAILS.phoneDisplay}
+                  </a>
+                </div>
+                <div className="flex items-center gap-2.5 text-slate-600">
                   <Mail className="w-4 h-4 text-slate-400 shrink-0" />
-                  <span>{product.email}</span>
+                  <a className="text-[#007A87] hover:underline" href={`mailto:${BUSINESS_DETAILS.email}`}>
+                    {BUSINESS_DETAILS.email}
+                  </a>
                 </div>
                 <div className="flex items-center gap-2.5 text-slate-600">
                   <Users className="w-4 h-4 text-slate-400 shrink-0" />
@@ -182,7 +192,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
             <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <p className="text-xs text-slate-500">
-                Registered product operating under Bakayise ({product.code}).
+                A distinct product in the Bakayise portfolio ({product.code}).
               </p>
               <div className="flex items-center gap-3">
                 <button

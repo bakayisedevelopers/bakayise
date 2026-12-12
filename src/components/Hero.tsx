@@ -20,8 +20,8 @@ export const Hero: React.FC<HeroProps> = ({ featuredCount, categoryCount }) => {
     },
     {
       figure: '01',
-      label: 'Parent Company',
-      detail: 'Bakayise central registration',
+        label: 'Parent Brand',
+        detail: 'Independently operated',
     },
     {
       figure: '100%',
@@ -35,21 +35,20 @@ export const Hero: React.FC<HeroProps> = ({ featuredCount, categoryCount }) => {
       <div className="max-w-[1200px] mx-auto px-6 lg:px-8 pt-14 pb-12 lg:pt-20 lg:pb-16">
         <div className="max-w-3xl">
           <p className="text-xs font-medium tracking-wide text-[#007A87] mb-4">
-            Bakayise · Registered Parent Company
+            Bakayise · Independent Digital Products
           </p>
 
           <h1
             className="font-display font-bold text-[#0F1B24] tracking-tight text-balance leading-[1.08]"
             style={{ fontSize: 'clamp(2.25rem, 4vw, 3.65rem)' }}
           >
-            One registered company. Independent products built for everyday life.
+            Independent digital products, brought together under one parent brand.
           </h1>
 
           <p className="mt-6 text-base lg:text-lg text-slate-600 leading-relaxed max-w-[62ch]">
-            Bakayise is the registered parent company behind a growing portfolio of specialized
-            products and digital services. Each product—including Assistant, Examifying, and
-            Uncedo, amongst many—operates on its own dedicated website under one accountable
-            umbrella.
+            Bakayise is an independently operated digital product and platform business. Its
+            portfolio brings together distinct products, each with its own purpose and website,
+            including Konnector, Assistant, Examifying, and Uncedo.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-5">

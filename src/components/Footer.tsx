@@ -1,4 +1,5 @@
 import React from 'react';
+import { BUSINESS_DETAILS } from '../data/business';
 import { BAKAYISE_LOGO_SRC } from './Navbar';
 
 export const Footer: React.FC = () => {
@@ -15,31 +16,40 @@ export const Footer: React.FC = () => {
             />
             <div>
               <div className="font-display text-base font-bold text-[#0F1B24]">Bakayise</div>
-              <div className="text-xs text-slate-500">
-                Registered Parent Company · Assistant, Examifying, Uncedo & More
-              </div>
+              <div className="text-xs text-slate-500">Jabu Msiza trading as Bakayise · individually operated</div>
             </div>
           </div>
 
           <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-6 text-sm text-slate-600">
-            <a href="#products" className="hover:text-[#0F1B24] transition-colors">
+            <a href="/products" className="hover:text-[#0F1B24] transition-colors">
               Products
             </a>
-            <a href="#structure" className="hover:text-[#0F1B24] transition-colors">
-              Structure
+            <a href="/about" className="hover:text-[#0F1B24] transition-colors">
+              About
             </a>
-            <a href="#overview" className="hover:text-[#0F1B24] transition-colors">
-              Overview
+            <a href="/privacy" className="hover:text-[#0F1B24] transition-colors">
+              Privacy
             </a>
-            <a href="#contact" className="hover:text-[#0F1B24] transition-colors">
+            <a href="/terms" className="hover:text-[#0F1B24] transition-colors">
+              Terms
+            </a>
+            <a href="/contact" className="hover:text-[#0F1B24] transition-colors">
               Contact
             </a>
           </nav>
         </div>
 
         <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© 2026 Bakayise. All products registered under Bakayise.</p>
-          <p>corporate@bakayise.com</p>
+          <p>© 2026 Bakayise · Jabu Msiza, trading as Bakayise · Not a registered company</p>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span>South Africa</span>
+            <a className="font-medium text-[#007A87] hover:underline" href={`tel:${BUSINESS_DETAILS.phone}`}>
+              {BUSINESS_DETAILS.phoneDisplay}
+            </a>
+            <a className="font-medium text-[#007A87] hover:underline" href={`mailto:${BUSINESS_DETAILS.email}`}>
+              {BUSINESS_DETAILS.email}
+            </a>
+          </p>
         </div>
       </div>
     </footer>

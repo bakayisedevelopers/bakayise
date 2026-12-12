@@ -2,12 +2,37 @@
   "hosting": {
     "site": "bakayise-company",
     "public": "dist",
+    "trailingSlash": false,
     "ignore": [
       "firebase.json",
       "**/.*",
       "**/node_modules/**"
     ],
     "rewrites": [
+      {
+        "source": "/about",
+        "destination": "/about/index.html"
+      },
+      {
+        "source": "/products",
+        "destination": "/products/index.html"
+      },
+      {
+        "source": "/products/konnector",
+        "destination": "/products/konnector/index.html"
+      },
+      {
+        "source": "/contact",
+        "destination": "/contact/index.html"
+      },
+      {
+        "source": "/privacy",
+        "destination": "/privacy/index.html"
+      },
+      {
+        "source": "/terms",
+        "destination": "/terms/index.html"
+      },
       {
         "source": "**",
         "destination": "/index.html"

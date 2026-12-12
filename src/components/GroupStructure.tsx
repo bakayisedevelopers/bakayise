@@ -5,29 +5,25 @@ import { BAKAYISE_LOGO_SRC } from './Navbar';
 
 interface GroupStructureProps {
   products: BakayiseProduct[];
-  onSelectProduct: (product: BakayiseProduct, initialTab: 'profile' | 'website') => void;
 }
 
-export const GroupStructure: React.FC<GroupStructureProps> = ({
-  products,
-  onSelectProduct,
-}) => {
+export const GroupStructure: React.FC<GroupStructureProps> = ({ products }) => {
   const pillars = [
     {
       number: '01.',
-      title: 'Central Corporate Registration',
+      title: 'A parent brand',
       description:
-        'Bakayise holds the primary registration, compliance standing, and governance framework behind every product and platform in the portfolio.',
+        'Bakayise is the umbrella brand used to present a portfolio of distinct digital products and platforms. It is currently operated by an individual.',
     },
     {
       number: '02.',
-      title: 'Dedicated Product Websites',
+      title: 'Separate product websites',
       description:
         'Each product operates on its own purpose-built web address—such as assistant.bakayise.com, examifying.bakayise.com, and uncedo.bakayise.com.',
     },
     {
       number: '03.',
-      title: 'Focused Everyday Utility',
+      title: 'Independent product experiences',
       description:
         'Users interact directly with the exact tool or service marketplace they need—from home organization and tutoring to household and grooming bookings.',
     },
@@ -44,11 +40,11 @@ export const GroupStructure: React.FC<GroupStructureProps> = ({
                 Portfolio Architecture · Umbrella Model
               </p>
               <h2 className="font-display text-3xl lg:text-4xl font-bold text-[#0F1B24] tracking-tight text-balance">
-                Separate products united under one registered name
+                Independent products under one parent brand
               </h2>
               <p className="mt-4 text-base text-slate-600 leading-relaxed">
-                Instead of combining unrelated tools into a cluttered portal, Bakayise organizes
-                each product as a focused destination under one corporate umbrella.
+                Bakayise brings distinct digital products together in one portfolio while each
+                product remains a focused destination under its own name.
               </p>
             </div>
 
@@ -90,7 +86,7 @@ export const GroupStructure: React.FC<GroupStructureProps> = ({
                         Bakayise
                       </div>
                       <div className="text-xs text-slate-500">
-                        Registered Parent Company
+                        Individually Operated Parent Brand
                       </div>
                     </div>
                   </div>
@@ -105,12 +101,13 @@ export const GroupStructure: React.FC<GroupStructureProps> = ({
               </div>
 
               {/* Product Nodes */}
-              <div className="mt-4 sm:mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="mt-4 sm:mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 {products.map((product) => (
-                  <button
+                  <a
                     key={product.id}
-                    type="button"
-                    onClick={() => onSelectProduct(product, 'profile')}
+                    href={`https://${product.website}`}
+                    target="_blank"
+                    rel="noreferrer"
                     className="group text-left bg-white border border-slate-200 hover:border-[#008B99] rounded-lg p-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
@@ -121,12 +118,12 @@ export const GroupStructure: React.FC<GroupStructureProps> = ({
                       {product.name}
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500 truncate">{product.website}</div>
-                  </button>
+                  </a>
                 ))}
               </div>
 
               <div className="mt-4 text-center text-xs text-slate-500">
-                Three featured products amongst many operating under Bakayise.
+                Featured products presented under the Bakayise parent brand.
               </div>
             </div>
           </div>

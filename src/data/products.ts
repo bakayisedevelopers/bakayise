@@ -1,7 +1,8 @@
 export type ProductCategory =
   | 'Home & Personal'
   | 'Education & Tutoring'
-  | 'Services Marketplace';
+  | 'Services Marketplace'
+  | 'Business Messaging & Integrations';
 
 export interface BakayiseProduct {
   id: string;
@@ -11,7 +12,6 @@ export interface BakayiseProduct {
   tagline: string;
   description: string;
   website: string;
-  email: string;
   audience: string;
   features: string[];
   accentHex: string;
@@ -22,12 +22,30 @@ export const PRODUCT_CATEGORIES: ('All' | ProductCategory)[] = [
   'Home & Personal',
   'Education & Tutoring',
   'Services Marketplace',
+  'Business Messaging & Integrations',
 ];
 
 export const BAKAYISE_PRODUCTS: BakayiseProduct[] = [
   {
-    id: 'bakayise-assistant',
+    id: 'bakayise-konnector',
     code: 'BKY-01',
+    name: 'Konnector',
+    category: 'Business Messaging & Integrations',
+    tagline: 'Integration infrastructure for business messaging, social platforms, applications, and AI systems.',
+    description:
+      'Konnector describes its platform as a way to connect messaging platforms, social media, business applications, and AI systems through a unified integration service. Available integrations and capabilities depend on the relevant third-party APIs, permissions, and platform policies.',
+    website: 'konnector.bakayise.com',
+    audience: 'Businesses and developers',
+    features: [
+      'Connect messaging platforms and social services',
+      'Integrate business applications and AI systems',
+      'Build workflows around available third-party APIs',
+    ],
+    accentHex: '#0F766E',
+  },
+  {
+    id: 'bakayise-assistant',
+    code: 'BKY-02',
     name: 'Assistant',
     category: 'Home & Personal',
     tagline:
@@ -35,7 +53,6 @@ export const BAKAYISE_PRODUCTS: BakayiseProduct[] = [
     description:
       'Assistant brings practical everyday household tools together under one dedicated platform—helping individuals and families manage budgets, plan weekly meals, organize notes, and maintain prayer lists.',
     website: 'assistant.bakayise.com',
-    email: 'support@assistant.bakayise.com',
     audience: 'Households & Individuals',
     features: [
       'Household budget & expense planning',
@@ -46,7 +63,7 @@ export const BAKAYISE_PRODUCTS: BakayiseProduct[] = [
   },
   {
     id: 'bakayise-examifying',
-    code: 'BKY-02',
+    code: 'BKY-03',
     name: 'Examifying',
     category: 'Education & Tutoring',
     tagline:
@@ -54,7 +71,6 @@ export const BAKAYISE_PRODUCTS: BakayiseProduct[] = [
     description:
       'Examifying connects students with structured tutoring support, focused subject lessons, and exam readiness tools designed to build lasting confidence across key academic subjects.',
     website: 'examifying.bakayise.com',
-    email: 'hello@examifying.bakayise.com',
     audience: 'Students & Learners',
     features: [
       'Structured tutoring & guided study sessions',
@@ -65,7 +81,7 @@ export const BAKAYISE_PRODUCTS: BakayiseProduct[] = [
   },
   {
     id: 'bakayise-uncedo',
-    code: 'BKY-03',
+    code: 'BKY-04',
     name: 'Uncedo',
     category: 'Services Marketplace',
     tagline:
@@ -73,7 +89,6 @@ export const BAKAYISE_PRODUCTS: BakayiseProduct[] = [
     description:
       'Uncedo connects customers directly with trusted local service providers for everyday household chores and personal grooming—making it simple to book dishwashing, laundry, beauty, barbering, and hairstyling services.',
     website: 'uncedo.bakayise.com',
-    email: 'care@uncedo.bakayise.com',
     audience: 'Homeowners & Local Providers',
     features: [
       'Household chores: dishwashing & laundry services',

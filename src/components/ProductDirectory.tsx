@@ -44,14 +44,14 @@ export const ProductDirectory: React.FC<ProductDirectoryProps> = ({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
           <div className="max-w-2xl">
             <p className="text-xs font-medium text-[#007A87] mb-2">
-              Product Portfolio · Registered Under Bakayise
+              Product Portfolio · Bakayise Parent Brand
             </p>
             <h2 className="font-display text-3xl lg:text-4xl font-bold text-[#0F1B24] tracking-tight text-balance">
               Products Under Bakayise
             </h2>
             <p className="mt-3 text-base text-slate-600 leading-relaxed">
-              Browse featured consumer platforms and apps built under Bakayise—these are three
-              amongst many services operating on dedicated websites.
+              Browse independent digital products and platforms presented under the Bakayise
+              parent brand. Each product has its own dedicated website.
             </p>
           </div>
 
@@ -208,15 +208,16 @@ export const ProductDirectory: React.FC<ProductDirectoryProps> = ({
 
                 {/* Card Footer Actions */}
                 <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => onSelectProduct(product, 'website')}
+                  <a
+                    href={`https://${product.website}`}
+                    target="_blank"
+                    rel="noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-[#007A87] hover:text-[#084C61] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] rounded py-1"
                   >
                     <Globe className="w-3.5 h-3.5" />
                     <span>{product.website}</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
-                  </button>
+                  </a>
 
                   <button
                     type="button"
@@ -261,14 +262,15 @@ export const ProductDirectory: React.FC<ProductDirectoryProps> = ({
                         {product.category}
                       </td>
                       <td className="py-4 px-5 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => onSelectProduct(product, 'website')}
+                        <a
+                          href={`https://${product.website}`}
+                          target="_blank"
+                          rel="noreferrer"
                           className="inline-flex items-center gap-1 text-xs font-medium text-[#007A87] hover:text-[#084C61] hover:underline"
                         >
                           <span>{product.website}</span>
                           <ArrowUpRight className="w-3.5 h-3.5" />
-                        </button>
+                        </a>
                       </td>
                       <td className="py-4 px-5 text-right whitespace-nowrap">
                         <button
@@ -289,11 +291,10 @@ export const ProductDirectory: React.FC<ProductDirectoryProps> = ({
 
         <div className="mt-8 pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
           <span>
-            Assistant, Examifying, and Uncedo are three featured products amongst many in the
-            Bakayise portfolio.
+            Konnector, Assistant, Examifying, and Uncedo are featured in the Bakayise portfolio.
           </span>
           <a
-            href="#contact"
+            href="/contact"
             className="font-medium text-[#007A87] hover:text-[#084C61] hover:underline whitespace-nowrap shrink-0"
           >
             Inquire about other Bakayise products

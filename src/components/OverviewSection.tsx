@@ -10,11 +10,11 @@ export const OverviewSection: React.FC = () => {
               Why Bakayise · Shared Accountability
             </p>
             <h2 className="font-display text-3xl lg:text-4xl font-bold text-white tracking-tight text-balance">
-              Focused digital products backed by one registered business
+              Distinct products under an independently operated parent brand
             </h2>
             <p className="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed tracking-[0.01em]">
-              Every product under Bakayise is built to solve a clear everyday need—with its own
-              website, simple user experience, and accountable parent governance.
+              Bakayise is a trading name and portfolio brand operated by an individual. Each
+              product has its own website and is presented for the audience it serves.
             </p>
           </div>
 
@@ -35,14 +35,14 @@ export const OverviewSection: React.FC = () => {
 
             <div className="rounded-xl border border-slate-700/80 bg-[#152430] p-6">
               <div className="font-mono text-xs text-[#5EEAD4] mb-2">
-                02. Unified Registration
+                02. Independent Operation
               </div>
               <h3 className="font-display text-base font-semibold text-white">
-                Registered Parent Standing
+                Operated by an individual
               </h3>
               <p className="mt-2 text-sm text-slate-300 leading-relaxed">
-                All products operate under the Bakayise corporate registration and shared quality
-                standards.
+                Bakayise is not currently registered as a company. It serves as the parent brand
+                for a portfolio of distinct digital products and platforms.
               </p>
             </div>
 
@@ -51,11 +51,11 @@ export const OverviewSection: React.FC = () => {
                 03. Growing Ecosystem
               </div>
               <h3 className="font-display text-base font-semibold text-white">
-                Three Amongst Many
+                A Growing Portfolio
               </h3>
               <p className="mt-2 text-sm text-slate-300 leading-relaxed">
-                Assistant, Examifying, and Uncedo represent our featured offerings within a broader
-                suite of products under Bakayise.
+                Konnector, Assistant, Examifying, and Uncedo are the products currently featured
+                on this website.
               </p>
             </div>
           </div>
