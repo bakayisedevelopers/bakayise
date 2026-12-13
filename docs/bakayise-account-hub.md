@@ -1,6 +1,6 @@
 # Bakayise account and web sign-in
 
-Bakayise Authentication in Firebase project `bakayise-company` is the central identity store. The `/account` page contains only authentication controls: email/password sign-in and account creation, Google sign-in, password reset, verification status, and sign-out. It does not manage products, profiles, or account links.
+Bakayise Authentication in Firebase project `bakayise-company` is the central identity store. The `/account` page contains only authentication controls: email/password sign-in and account creation, Google sign-in, password reset, email verification and resend, and sign-out. It does not manage products, profiles, or account links.
 
 Each product keeps its own Firebase project, Auth user, Firestore data, profile, roles, rules, and onboarding. When a person successfully signs in to a product, the product web app attempts a central Bakayise sign-in using the same credential. Email/password uses the same email and password; Google reuses the Google credential. If the Bakayise account does not exist, the product creates it automatically. The product then sends both freshly authenticated Firebase ID tokens to `linkAuthenticatedProductAccount`. The function records the Bakayise UID ↔ product UID mapping without moving product data or granting product roles.
 

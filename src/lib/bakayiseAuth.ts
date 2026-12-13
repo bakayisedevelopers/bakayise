@@ -97,6 +97,11 @@ export async function initializeBakayiseAccountClient() {
     sendPasswordReset: async (email: string) => {
       await sendPasswordResetEmail(auth, email.trim());
     },
+    sendVerificationEmail: async () => {
+      const user = auth.currentUser;
+      if (!user) throw new Error('Sign in to Bakayise before requesting an email verification link.');
+      await sendEmailVerification(user);
+    },
     refresh: async () => {
       const user = auth.currentUser;
       if (!user) return null;

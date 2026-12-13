@@ -148,7 +148,24 @@ export const AccountPage: FC = () => {
           <div className="space-y-5">
             <p className="text-center text-sm text-slate-700">Signed in as <strong className="break-all">{identity?.email || identity?.displayName}</strong></p>
             {pendingAction === 'product-sign-in' && <p role="status" className="text-center text-sm text-slate-600">Continuing to your product…</p>}
-            {!identity?.emailVerified && <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Verify your email address to use Bakayise sign-in with products.</p>}
+            {!identity?.emailVerified && <>
+              <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Verify your email address to use Bakayise sign-in with products.</p>
+              <button type="button" onClick={() => void runAction('resend-verification', async () => {
+                await client?.sendVerificationEmail();
+                setNotice('A new verification link has been sent to your email address.');
+              })} disabled={pendingAction !== ''} className={secondaryButtonClass}>
+                {pendingAction === 'resend-verification' ? 'Sending…' : 'Resend verification email'}
+              </button>
+              <button type="button" onClick={() => void runAction('refresh-verification', async () => {
+                const refreshedIdentity = await client?.refresh();
+                if (refreshedIdentity) {
+                  setIdentity(refreshedIdentity);
+                  setNotice(refreshedIdentity.emailVerified ? 'Your email is verified.' : 'Verification is not confirmed yet. Open the email link, then check again.');
+                }
+              })} disabled={pendingAction !== ''} className={secondaryButtonClass}>
+                {pendingAction === 'refresh-verification' ? 'Checking…' : 'I verified my email'}
+              </button>
+            </>}
             <button type="button" onClick={() => void signOut()} disabled={pendingAction !== ''} className={secondaryButtonClass}>
               {pendingAction === 'sign-out' ? 'Signing out…' : 'Sign out'}
             </button>
