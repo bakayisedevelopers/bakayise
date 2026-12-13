@@ -1,0 +1,11 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Account and product-link records are read and written only by trusted
+    // Firebase Functions. Product apps keep their own databases and rules.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

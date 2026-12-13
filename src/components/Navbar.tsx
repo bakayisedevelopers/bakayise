@@ -53,13 +53,20 @@ export const Navbar: React.FC = () => {
           ))}
         </nav>
 
-        {/* Zone 3: 1 primary action */}
+        {/* Account access and the existing partner inquiry action */}
         <div className="flex items-center gap-3 shrink-0">
           <a
-            href="/contact"
+            href="/account"
             className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white bg-[#0F1B24] hover:bg-[#084C61] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] focus-visible:ring-offset-2"
           >
-            Partner Inquiry
+            Bakayise account
+          </a>
+
+          <a
+            href="/contact"
+            className="hidden lg:inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-[#0F1B24] border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] focus-visible:ring-offset-2"
+          >
+            Partner inquiry
           </a>
 
           <button
@@ -90,11 +97,18 @@ export const Navbar: React.FC = () => {
             ))}
           </nav>
           <a
-            href="/contact"
+            href="/account"
             onClick={handleLinkClick}
             className="block w-full text-center px-4 py-2.5 text-sm font-medium text-white bg-[#0F1B24] hover:bg-[#084C61] rounded-lg transition-colors"
           >
-            Partner Inquiry
+            Bakayise account
+          </a>
+          <a
+            href="/contact"
+            onClick={handleLinkClick}
+            className="block w-full text-center px-4 py-2.5 text-sm font-medium text-[#0F1B24] border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
+          >
+            Partner inquiry
           </a>
         </div>
       )}

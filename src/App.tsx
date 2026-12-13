@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
+import { AccountPage } from './components/AccountPage';
 import { Footer } from './components/Footer';
 import { AboutPage, ContactPage, KonnectorPageView, PortfolioPage, PortfolioProducts, PrivacyPage, TermsPage } from './components/CompanyPages';
 import { GroupStructure } from './components/GroupStructure';
@@ -58,8 +59,11 @@ export default function App({ routePath }: AppProps) {
     description?.setAttribute('content', metadata.description);
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     canonical?.setAttribute('href', `https://bakayise.com${metadata.path}`);
+    const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    robots?.setAttribute('content', metadata.robots || 'index,follow');
   }, [metadata.description, metadata.path, metadata.title]);
 
+  if (path === '/account') return <AccountPage />;
   if (path === '/about') return <AboutPage />;
   if (path === '/contact') return <ContactPage />;
   if (path === '/products/konnector') return <KonnectorPageView />;

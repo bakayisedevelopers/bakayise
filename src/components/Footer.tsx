@@ -24,6 +24,9 @@ export const Footer: React.FC = () => {
             <a href="/products" className="hover:text-[#0F1B24] transition-colors">
               Products
             </a>
+            <a href="/account" className="hover:text-[#0F1B24] transition-colors">
+              Bakayise account
+            </a>
             <a href="/about" className="hover:text-[#0F1B24] transition-colors">
               About
             </a>

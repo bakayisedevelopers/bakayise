@@ -2,6 +2,7 @@ export interface PageMetadata {
   title: string;
   description: string;
   path: string;
+  robots?: string;
 }
 
 export const PAGE_METADATA: Record<string, PageMetadata> = {
@@ -44,6 +45,12 @@ export const PAGE_METADATA: Record<string, PageMetadata> = {
     title: 'Terms of Service | Bakayise',
     description: 'Terms that apply to the Bakayise corporate website.',
     path: '/terms',
+  },
+  '/account': {
+    title: 'Bakayise Account | Sign in and manage product access',
+    description: 'Sign in to your Bakayise identity and access the independent products in the Bakayise portfolio.',
+    path: '/account',
+    robots: 'noindex,nofollow',
   },
 };
 
