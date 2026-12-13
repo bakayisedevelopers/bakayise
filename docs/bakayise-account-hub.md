@@ -1,70 +1,70 @@
-# Bakayise account hub (web phase)
+# Bakayise account and web sign-in
 
-Bakayise Authentication in the `bakayise-company` Firebase project is the central sign-in. The `/account` page supports Firebase email/password and Google sign-in, account creation, email verification, password reset, and connecting both sign-in methods to one Bakayise identity. Firebase Authentication manages credentials; the site does not store or read passwords.
+Bakayise Authentication in Firebase project `bakayise-company` is the central identity store. The `/account` page contains only authentication controls: email/password sign-in and account creation, Google sign-in, password reset, verification status, and sign-out. It does not manage products, profiles, or account links.
 
-Each product continues to use Firebase Authentication and its own Firestore project. A signed-in Bakayise user is handed to a selected product through a short-lived, one-time code. A trusted Cloud Function exchanges that code for a Firebase custom token for the product project. The product exchanges that token with its own Firebase Auth SDK, so its Firestore rules still see a normal signed-in user in that project.
+Each product keeps its own Firebase project, Auth user, Firestore data, profile, roles, rules, and onboarding. When a person successfully signs in to a product, the product web app attempts a central Bakayise sign-in using the same credential. Email/password uses the same email and password; Google reuses the Google credential. If the Bakayise account does not exist, the product creates it automatically. The product then sends both freshly authenticated Firebase ID tokens to `linkAuthenticatedProductAccount`. The function records the Bakayise UID ↔ product UID mapping without moving product data or granting product roles.
+
+The central function requires both tokens to be recent and their email addresses to match. It does not match or merge accounts from an email string by itself. If the credentials cannot authenticate to the existing Bakayise identity (for example, the central account has a different password or a different sign-in method), the product login remains usable and the automatic connection reports that it could not complete. The user must authenticate with the correct central method before that identity can be connected. Duplicate product accounts remain separate and need an explicit data migration plan.
 
 ## User flows
 
-### New account and first product
+### New user registering in a product
 
-1. The user creates an account at `https://bakayise.com/account` with email/password or Google. Email/password accounts must verify their email.
-2. The user enables a product they choose. This only records that choice in the central account; it does not give a product role or create accounts across the portfolio.
-3. The selected product redirects the browser to the account page with its fixed product ID and a random `state` value held by the product in session storage.
-4. Bakayise verifies the central session and the product selection, then returns the browser to that product with a five-minute, one-use code and the same state.
-5. The product checks the state and exchanges the code by calling `exchangeProductSignIn` in the central project. It calls `signInWithCustomToken` in its own Firebase Auth project. Firebase creates the local Auth user if needed, and the product runs its existing onboarding and role selection. The token carries Bakayise UID, display name, and email as identity claims; the product may use the name/email as defaults, but these claims never grant product roles or permissions.
+1. The user signs up to the selected product. The product creates its local Firebase Auth user and profile as it does today.
+2. After successful product setup, the browser creates or signs in to the matching Bakayise Auth account with that same email/password or Google credential.
+3. The product calls `linkAuthenticatedProductAccount` with its fixed product ID and freshly minted local ID token. The authenticated Bakayise callable receives the central ID token automatically.
+4. The function checks both recent authentications and matching emails, then records the two UIDs in `accounts/{bakayiseUid}` and `productAccountLinks/{productId}_{productUid}`.
 
-There is no silent login between unrelated subdomains: the redirect returns to `bakayise.com`, where the central Firebase session lives. A user who already has that session will not need to enter credentials again.
+Creating a Bakayise identity does not create accounts in other products. Only the product the person chose gets a product account.
 
-### Existing product account
+### Existing product users
 
-The user signs in to the product using the old method, completes a fresh reauthentication, and the product calls `startProductLink` with that product's Firebase ID token. The browser then opens `https://bakayise.com/account#linkCode=...`. The user signs in to Bakayise, confirms the link, and reauthenticates the central account. The broker records the existing product UID against the Bakayise UID. Future handoffs use that original product UID, preserving UID-based records and roles.
+On their next successful product login, the app tries the same credential against Bakayise and records the mapping automatically. If the password or provider is different in Bakayise, the local product login is allowed to finish, but the mapping is not guessed from email equality. The user can resolve that credential conflict by signing in with their existing Bakayise method; no product data or UID is rewritten.
 
-Email equality is never proof of account ownership. Linking does not combine two accounts or move product data. If one product already has two accounts for a person, its own trusted, auditable data migration must be planned separately.
+### Central Bakayise sign-in to a product
 
-## Product broker API
+1. A product creates a random `state` in `sessionStorage` and sends the browser to `https://bakayise.com/account` with its product ID, current origin, state, and `intent=signin` or `intent=signup`.
+2. Bakayise authenticates the user. The account page returns a short-lived, one-use code to the product callback at `/auth/bakayise/callback`.
+3. The product checks `state`, exchanges the code with `exchangeProductSignIn`, and calls `signInWithCustomToken` in its own Firebase project. A mapped local UID is retained. If the product is not mapped yet, a sign-in request must also include a valid existing product session; otherwise the server refuses to create an account. Explicit sign-up can create the first product account.
+4. The product still performs its normal role, profile, entitlement, and onboarding checks. Bakayise claims do not grant product permissions.
 
-All functions run in `us-central1`. The web SDK initializes a Firebase app for `bakayise-company` and uses `getFunctions(centralApp, 'us-central1')`.
+`beginProductSignIn` marks the requested product as enabled automatically. The account page has no product enablement interface.
 
-| Callable | Caller | Request | Result |
+## Confirmed Firebase projects and web origins
+
+| Product | Product Firebase project | Main origin | Firebase Hosting origins |
 | --- | --- | --- | --- |
-| `getAccountSummary` | Signed-in Bakayise user | `{}` | `{ enabledProducts, productUids }` |
-| `enableProduct` | Verified Bakayise user | `{ productId }` | Updated account summary |
-| `beginProductSignIn` | Verified Bakayise user | `{ productId, state }` | `{ redirectUrl }` |
-| `exchangeProductSignIn` | Product callback; no central login needed | `{ productId, code }` | `{ customToken }` for that product project; its ID token includes `bakayiseUid`, `bakayiseDisplayName`, and `bakayiseEmail` claims |
-| `startProductLink` | Existing signed-in product user | `{ productId, legacyIdToken }` | `{ linkCode }` |
-| `completeProductLink` | Freshly reauthenticated, verified Bakayise user | `{ linkCode }` | `{ productId }` |
+| Konnector | `bakayise-konnector` | `https://konnector.bakayise.com`, `https://admin.konnector.bakayise.com` | `https://bakayise-konnector.web.app`, `https://bakayise-konnector-admin.web.app` |
+| Examifying | `examifying` | `https://examifying.bakayise.com` | `https://examifying.web.app`, `https://examifying-tutors.web.app`, `https://examifying-parents.web.app`, `https://examifying-admin.web.app`, `https://examifying-teachers.web.app` |
+| Uncedo | `bakayise-uncedo-latest` | `https://uncedo.bakayise.com`, `https://helpers.bakayise.com`, `https://admin.uncedo.bakayise.com` | `https://bakayise-uncedo-latest.web.app`, `https://bakayise-uncedo-latest-helpers.web.app`, `https://bakayise-uncedo-latest-admin.web.app` |
 
-Allowed product IDs are `bakayise-konnector`, `bakayise-assistant`, `bakayise-examifying`, and `bakayise-uncedo`. Products use their fixed callback at `/auth/bakayise/callback` on the existing product domain. Never accept a client-supplied callback URL, project ID, UID, or role.
+Examifying's five Hosting targets share one Firebase project. Uncedo's customer, helper, and admin Hosting sites share one Firebase project. Konnector's workspace/admin domains and two Hosting sites use the `bakayise-konnector` project. Origins above are confirmed from the repositories' `.firebaserc` / `firebase.json` configuration and the user-provided product implementation reports. Firebase Hosting also provides `*.firebaseapp.com` aliases for these sites; those aliases are included in the callable CORS list.
 
-## Firebase setup
+## Central callable API
 
-1. In the `bakayise-company` Firebase project, **Email/Password** is enabled and `bakayise.com` is now listed under **Authentication → Settings → Authorized domains**. Confirm that **Google** remains enabled under **Authentication → Sign-in method**; the Firebase Console screenshot shared for this project showed it enabled. Google may also ask you to configure its consent screen/branding.
-2. Ensure the project has its default Cloud Firestore database in Native mode. The broker keeps central account metadata in `accounts/{bakayiseUid}`; Firestore client rules deny all direct browser access to these server-managed records.
-3. Deploy the website, Firestore rules, and Cloud Functions from this repository. Functions require the Firebase project to have billing and the Cloud Functions/Cloud Build services enabled. The daily expired-code cleanup also uses Cloud Scheduler.
-4. For each product, confirm the production Firebase project ID from that product's own Firebase app configuration. Create a dedicated service account in that product project for Firebase custom-token signing, and confirm that it is associated with that Firebase Authentication project. Do not download or check in a private key.
-5. Before granting cross-project signing access, replace the currently deployed default Compute runtime identity (`102283784397-compute@developer.gserviceaccount.com`, which has the broad `roles/editor` role in this project) with a dedicated Bakayise Functions service account. Grant it the least privilege needed to read/write Firestore and write logs, set that identity in the Functions global options, and redeploy. Do not grant product signing access to the broad Editor identity.
-6. In each product project, create a dedicated custom-token signer service account associated with that product's Firebase Auth project. Grant the dedicated Bakayise Functions runtime service account `roles/iam.serviceAccountTokenCreator` on that signer account. This cross-project IAM grant is required for the broker to mint a token addressed to that product project.
-7. In the central Firestore console, create one server-controlled `productIntegrations/{productId}` document per product:
+All callables run in `us-central1`.
 
-   ```json
-   {
-     "enabled": true,
-     "firebaseProjectId": "<verified-product-firebase-project-id>",
-     "customTokenSignerServiceAccount": "bakayise-custom-token@<verified-product-firebase-project-id>.iam.gserviceaccount.com"
-   }
-   ```
+| Callable | Purpose |
+| --- | --- |
+| `getAccountSummary` | Returns server-managed product mapping metadata for a signed-in central user. |
+| `enableProduct` | Marks a product available for the later account portal; not shown on `/account`. |
+| `linkAuthenticatedProductAccount` | Verifies the product ID token for a fixed, confirmed project and records the UID mapping for a freshly signed-in Bakayise user. |
+| `beginProductSignIn` | Creates a one-use product handoff code, records sign-in versus sign-up intent, and enables the requested product. |
+| `exchangeProductSignIn` | Exchanges that code for a custom token signed for the product's own Firebase Auth project. |
 
-   Use the actual signer service-account email you created. The client cannot read or write this collection. Until a product's project and signer are configured, its broker exchange returns a clear setup-required error.
+Product IDs are `bakayise-konnector`, `bakayise-examifying`, `bakayise-uncedo`, `bakayise-uncedo-helpers`, and `bakayise-uncedo-admin`. `bakayise-assistant` remains listed in the portfolio but its Firebase project has not been confirmed for this broker implementation. Never accept a callback URL, project ID, UID, or role from the client.
 
-The product Firebase project IDs and IAM grants must be confirmed per product. This repo does not guess those values. Uncedo's previous repository review found a `bakayise-uncedo-latest` deployment target and a separate `bakayise-uncedo` fallback; confirm which project each browser surface actually uses before creating its integration record. If the customer, helper, and admin browser apps use different Firebase projects, each needs its own integration and an explicit product ID/origin/callback mapping before rollout.
+## Firebase setup and deployment notes
 
-## Deployment configuration
+1. In Firebase project `bakayise-company`, Email/Password and Google sign-in must be enabled. The Bakayise site and each product origin used for central sign-in must be listed under Authentication → Settings → Authorized domains.
+2. The central project uses its default Firestore database in Native mode. Browser rules deny direct access to server-managed account and product integration records.
+3. The central `productIntegrations/{productId}` document used for custom-token exchange must contain `enabled: true`, the exact confirmed `firebaseProjectId` above, and a `customTokenSignerServiceAccount` belonging to that product Firebase project.
+4. Token signing requires a dedicated Bakayise Functions runtime service account and `roles/iam.serviceAccountTokenCreator` on each dedicated product signer. The currently deployed default Compute runtime identity has broad Editor access; replace it before granting product signing rights.
+5. Token verification for automatic account connection uses the fixed project IDs above and freshly authenticated product tokens. It does not require accepting a client-selected project ID.
+6. The central `linkAuthenticatedProductAccount` callable CORS list includes Bakayise, custom product domains, Firebase Hosting `.web.app` domains, and their `.firebaseapp.com` aliases.
 
-The Vite `VITE_FIREBASE_*` values are public Firebase web-app configuration for `bakayise-company`. They are not server credentials. Keep `FIREBASE_TOKEN`, service-account credentials, and any deployment secrets out of `.env.example`, source files, and browser bundles. The Firebase CLI deploy token is supplied by the environment at deploy time.
+The frontend Firebase settings are public web configuration. Keep deployment tokens and service-account credentials out of source code and browser bundles.
 
-The account page and central functions can be deployed before product integrations are populated. Email/password and Google must be enabled in the Firebase console for users to sign in. Product sign-in cannot complete until its verified project ID and cross-project token-signing IAM access are configured and the product callback/exchange client is implemented.
+## Scope and data boundaries
 
-## Web-only scope and account data
-
-The central document stores the Bakayise Auth UID, display name, email, verification status, enabled product IDs, and explicitly linked product UIDs. One-use codes are random, stored by hash, invalid after five minutes, deleted when redeemed, and cleaned up daily when unused. Account records are written only by trusted Functions. Each product remains authoritative for product-specific profiles, memberships, roles, permissions, and service records. Mobile authentication is not included in this phase.
+Central records store Bakayise Auth identity fields and mappings to product UIDs. They do not store product roles or copy product records. A linked product UID is stable so UID-keyed records continue to work. This phase covers browser apps only; mobile apps remain on their current authentication. A product account that already has duplicate identities needs a separate, auditable, product-specific data migration.

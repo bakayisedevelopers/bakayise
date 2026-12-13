@@ -11,15 +11,77 @@ setGlobalOptions({ region: 'us-central1', maxInstances: 10 });
 const centralApp = getApps().find((app) => app.name === '[DEFAULT]') || initializeApp();
 const db = getFirestore(centralApp);
 const PRODUCT_INFO = Object.freeze({
-  'bakayise-konnector': { origin: 'https://konnector.bakayise.com', callbackPath: '/auth/bakayise/callback' },
+  'bakayise-konnector': {
+    projectId: 'bakayise-konnector',
+    origin: 'https://konnector.bakayise.com',
+    callbackPath: '/auth/bakayise/callback',
+    callbackOrigins: [
+      'https://konnector.bakayise.com',
+      'https://admin.konnector.bakayise.com',
+      'https://bakayise-konnector.web.app',
+      'https://bakayise-konnector.firebaseapp.com',
+      'https://bakayise-konnector-admin.web.app',
+      'https://bakayise-konnector-admin.firebaseapp.com',
+    ],
+  },
   'bakayise-assistant': { origin: 'https://assistant.bakayise.com', callbackPath: '/auth/bakayise/callback' },
-  'bakayise-examifying': { origin: 'https://examifying.bakayise.com', callbackPath: '/auth/bakayise/callback' },
-  'bakayise-uncedo': { origin: 'https://uncedo.bakayise.com', callbackPath: '/auth/bakayise/callback' },
+  'bakayise-examifying': {
+    projectId: 'examifying',
+    origin: 'https://examifying.bakayise.com',
+    callbackPath: '/auth/bakayise/callback',
+    callbackOrigins: [
+      'https://examifying.bakayise.com',
+      'https://tutors.examifying.bakayise.com',
+      'https://teachers.examifying.bakayise.com',
+      'https://parents.examifying.bakayise.com',
+      'https://admin.examifying.bakayise.com',
+      'https://examifying.web.app',
+      'https://examifying.firebaseapp.com',
+      'https://examifying-tutors.web.app',
+      'https://examifying-tutors.firebaseapp.com',
+      'https://examifying-parents.web.app',
+      'https://examifying-parents.firebaseapp.com',
+      'https://examifying-admin.web.app',
+      'https://examifying-admin.firebaseapp.com',
+      'https://examifying-teachers.web.app',
+      'https://examifying-teachers.firebaseapp.com',
+    ],
+  },
+  'bakayise-uncedo': {
+    projectId: 'bakayise-uncedo-latest',
+    origin: 'https://uncedo.bakayise.com',
+    callbackPath: '/auth/bakayise/callback',
+    callbackOrigins: [
+      'https://uncedo.bakayise.com',
+      'https://bakayise-uncedo-latest.web.app',
+      'https://bakayise-uncedo-latest.firebaseapp.com',
+    ],
+  },
+  'bakayise-uncedo-helpers': {
+    projectId: 'bakayise-uncedo-latest',
+    origin: 'https://bakayise-uncedo-latest-helpers.web.app',
+    callbackPath: '/auth/bakayise/callback',
+    callbackOrigins: [
+      'https://helpers.bakayise.com',
+      'https://bakayise-uncedo-latest-helpers.web.app',
+      'https://bakayise-uncedo-latest-helpers.firebaseapp.com',
+    ],
+  },
+  'bakayise-uncedo-admin': {
+    projectId: 'bakayise-uncedo-latest',
+    origin: 'https://bakayise-uncedo-latest-admin.web.app',
+    callbackPath: '/auth/bakayise/callback',
+    callbackOrigins: [
+      'https://admin.uncedo.bakayise.com',
+      'https://bakayise-uncedo-latest-admin.web.app',
+      'https://bakayise-uncedo-latest-admin.firebaseapp.com',
+    ],
+  },
 });
 const allowedOrigins = [
   'https://bakayise.com',
   'https://www.bakayise.com',
-  ...Object.values(PRODUCT_INFO).map((product) => product.origin),
+  ...Object.values(PRODUCT_INFO).flatMap((product) => [product.origin, ...(product.callbackOrigins || [])]),
 ];
 const CODE_LIFETIME_MS = 5 * 60 * 1000;
 const RECENT_AUTH_SECONDS = 15 * 60;
@@ -61,13 +123,24 @@ async function getIntegration(productId) {
   const config = snapshot.data();
   const projectId = typeof config.firebaseProjectId === 'string' ? config.firebaseProjectId.trim() : '';
   const signer = typeof config.customTokenSignerServiceAccount === 'string' ? config.customTokenSignerServiceAccount.trim() : '';
-  if (config.enabled !== true || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) {
+  const expectedProjectId = PRODUCT_INFO[productId].projectId;
+  if (config.enabled !== true || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)
+    || (expectedProjectId && expectedProjectId !== projectId)) {
     throw new HttpsError('failed-precondition', 'This product sign-in connection is not configured yet.');
   }
   if (!signer || !signer.endsWith(`@${projectId}.iam.gserviceaccount.com`)) {
     throw new HttpsError('failed-precondition', 'This product sign-in connection is not configured yet.');
   }
   return { ...config, projectId, signer };
+}
+
+function getProductVerificationApp(productId) {
+  const projectId = PRODUCT_INFO[productId].projectId;
+  if (!projectId) throw new HttpsError('failed-precondition', 'This product project has not been confirmed for automatic account connection yet.');
+  const appName = `product-verify-${productId}`;
+  const existing = getApps().find((app) => app.name === appName);
+  if (existing) return existing;
+  return initializeApp({ credential: applicationDefault(), projectId }, appName);
 }
 
 function getProductApp(productId, integration) {
@@ -138,14 +211,21 @@ exports.beginProductSignIn = onCall({ cors: allowedOrigins }, async (request) =>
   const centralUid = assertSignedIn(request, { requireVerifiedEmail: true });
   const productId = productIdFrom(request.data);
   const state = typeof request.data?.state === 'string' ? request.data.state : '';
+  const requestedOrigin = typeof request.data?.origin === 'string' ? request.data.origin : '';
+  const requestedIntent = request.data?.intent === 'signup' ? 'signup' : 'signin';
   if (!/^[A-Za-z0-9_-]{16,200}$/.test(state)) throw new HttpsError('invalid-argument', 'The sign-in state is invalid. Return to the product and try again.');
 
-  const integration = await getIntegration(productId);
-  const account = await accountRef(centralUid).get();
-  const accountData = account.data() || {};
-  if (!Array.isArray(accountData.enabledProducts) || !accountData.enabledProducts.includes(productId)) {
-    throw new HttpsError('permission-denied', 'Enable this product on your Bakayise account first.');
+  const product = PRODUCT_INFO[productId];
+  const callbackOrigin = requestedOrigin || product.origin;
+  if (!(product.callbackOrigins || [product.origin]).includes(callbackOrigin)) {
+    throw new HttpsError('permission-denied', 'This product callback origin is not registered with Bakayise. Return to the product and try again.');
   }
+
+  const integration = await getIntegration(productId);
+  const accountRefForUser = await ensureAccount(centralUid, request.auth.token);
+  await accountRefForUser.set({ enabledProducts: FieldValue.arrayUnion(productId), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  const account = await accountRefForUser.get();
+  const accountData = account.data() || {};
 
   const code = createOpaqueCode();
   const expiresAt = Timestamp.fromMillis(Date.now() + CODE_LIFETIME_MS);
@@ -153,17 +233,90 @@ exports.beginProductSignIn = onCall({ cors: allowedOrigins }, async (request) =>
     centralUid,
     productId,
     productUid: typeof accountData.productUids?.[productId] === 'string' ? accountData.productUids[productId] : centralUid,
+    intent: requestedIntent,
     state,
+    callbackOrigin,
     expiresAt,
     consumed: false,
     createdAt: FieldValue.serverTimestamp(),
   });
 
-  const product = PRODUCT_INFO[productId];
-  const callback = new URL(product.callbackPath, product.origin);
+  const callback = new URL(product.callbackPath, callbackOrigin);
   callback.searchParams.set('code', code);
   callback.searchParams.set('state', state);
   return { redirectUrl: callback.toString() };
+});
+
+exports.linkAuthenticatedProductAccount = onCall({ cors: allowedOrigins }, async (request) => {
+  const centralUid = assertSignedIn(request, { requireRecentAuth: true });
+  const productId = productIdFrom(request.data);
+  const productIdToken = typeof request.data?.productIdToken === 'string' ? request.data.productIdToken : '';
+  if (!productIdToken || productIdToken.length > 10000) {
+    throw new HttpsError('invalid-argument', 'Sign in to the product first, then retry the account connection.');
+  }
+
+  let productIdentity;
+  try {
+    productIdentity = await getAuth(getProductVerificationApp(productId)).verifyIdToken(productIdToken);
+  } catch (_) {
+    throw new HttpsError('permission-denied', 'The product sign-in could not be verified. Sign in to that product again.');
+  }
+
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const productAuthTime = Number(productIdentity.auth_time || 0);
+  if (!productAuthTime || nowSeconds - productAuthTime > RECENT_AUTH_SECONDS || productAuthTime > nowSeconds + 60) {
+    throw new HttpsError('failed-precondition', 'Sign in to the product again to finish connecting accounts.');
+  }
+
+  const centralEmail = String(request.auth.token.email || '').trim().toLowerCase();
+  const productEmail = String(productIdentity.email || '').trim().toLowerCase();
+  if (!centralEmail || !productEmail || centralEmail !== productEmail) {
+    throw new HttpsError('failed-precondition', 'The product and Bakayise sign-ins must use the same email address. No accounts were merged.');
+  }
+
+  const accountRefForUser = await ensureAccount(centralUid, request.auth.token);
+  const productAccountRef = db.collection('productAccountLinks').doc(`${productId}_${productIdentity.uid}`);
+  try {
+    await db.runTransaction(async (transaction) => {
+      const [accountSnapshot, linkSnapshot] = await Promise.all([
+        transaction.get(accountRefForUser),
+        transaction.get(productAccountRef),
+      ]);
+      const account = accountSnapshot.data() || {};
+      const link = linkSnapshot.data() || {};
+      if (linkSnapshot.exists && link.centralUid !== centralUid) {
+        throw new HttpsError('already-exists', 'This product account is already connected to another Bakayise account. No data was changed.');
+      }
+      const existingProductUid = account.productUids?.[productId];
+      if (existingProductUid && existingProductUid !== productIdentity.uid) {
+        throw new HttpsError('already-exists', 'A different account for this product is already connected to this Bakayise account. No data was changed.');
+      }
+
+      transaction.set(accountRefForUser, {
+        displayName: request.auth.token.name || account.displayName || '',
+        email: centralEmail,
+        emailVerified: request.auth.token.email_verified === true,
+        photoURL: request.auth.token.picture || account.photoURL || '',
+        productUids: { ...(account.productUids || {}), [productId]: productIdentity.uid },
+        enabledProducts: FieldValue.arrayUnion(productId),
+        updatedAt: FieldValue.serverTimestamp(),
+        createdAt: account.createdAt || FieldValue.serverTimestamp(),
+      }, { merge: true });
+      transaction.set(productAccountRef, {
+        centralUid,
+        productId,
+        productUid: productIdentity.uid,
+        updatedAt: FieldValue.serverTimestamp(),
+        ...(linkSnapshot.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
+      }, { merge: true });
+    });
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error(`Could not connect the ${productId} account to Bakayise.`, error);
+    throw new HttpsError('internal', 'The account connection could not be saved. Your product account is still available; please retry later.');
+  }
+
+  return { connected: true, productId, productUid: productIdentity.uid };
 });
 
 exports.exchangeProductSignIn = onCall({ cors: allowedOrigins }, async (request) => {
@@ -172,6 +325,41 @@ exports.exchangeProductSignIn = onCall({ cors: allowedOrigins }, async (request)
   if (!/^[A-Za-z0-9_-]{40,64}$/.test(code)) throw new HttpsError('invalid-argument', 'The sign-in code is invalid or expired. Start again from the product.');
   const integration = await getIntegration(productId);
   const codeRef = db.collection('productSignInCodes').doc(hashCode(code));
+  const codeSnapshot = await codeRef.get();
+  if (!codeSnapshot.exists) throw new HttpsError('permission-denied', 'The sign-in code is invalid or has already been used.');
+  const pendingCode = codeSnapshot.data();
+  if (pendingCode.productId !== productId || pendingCode.consumed === true || pendingCode.expiresAt.toMillis() <= Date.now()) {
+    throw new HttpsError('permission-denied', 'The sign-in code is invalid or has already been used.');
+  }
+
+  const requestOrigin = typeof request.rawRequest?.headers?.origin === 'string' ? request.rawRequest.headers.origin : '';
+  if (requestOrigin && requestOrigin !== pendingCode.callbackOrigin) {
+    throw new HttpsError('permission-denied', 'This sign-in code was issued for a different product website. Start again from the product.');
+  }
+
+  const existingProductIdToken = typeof request.data?.existingProductIdToken === 'string' ? request.data.existingProductIdToken : '';
+  let freshlyVerifiedProductUid = '';
+  if (existingProductIdToken) {
+    let existingProductIdentity;
+    try {
+      existingProductIdentity = await getAuth(getProductVerificationApp(productId)).verifyIdToken(existingProductIdToken);
+    } catch (_) {
+      throw new HttpsError('permission-denied', 'The existing product session could not be verified. Sign in to the product again.');
+    }
+    const authTime = Number(existingProductIdentity.auth_time || 0);
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    if (!authTime || nowSeconds - authTime > RECENT_AUTH_SECONDS || authTime > nowSeconds + 60) {
+      throw new HttpsError('failed-precondition', 'Sign in to your existing product account again, then continue with Bakayise.');
+    }
+    const accountSnapshot = await accountRef(pendingCode.centralUid).get();
+    const centralEmail = String(accountSnapshot.data()?.email || '').trim().toLowerCase();
+    const productEmail = String(existingProductIdentity.email || '').trim().toLowerCase();
+    if (!centralEmail || !productEmail || centralEmail !== productEmail) {
+      throw new HttpsError('failed-precondition', 'The product and Bakayise sign-ins must use the same email address. No accounts were merged.');
+    }
+    freshlyVerifiedProductUid = existingProductIdentity.uid;
+  }
+
   let identity;
 
   try {
@@ -182,15 +370,43 @@ exports.exchangeProductSignIn = onCall({ cors: allowedOrigins }, async (request)
       if (data.productId !== productId || data.consumed === true || data.expiresAt.toMillis() <= Date.now()) {
         throw new HttpsError('permission-denied', 'The sign-in code is invalid or has already been used.');
       }
-      const accountSnapshot = await transaction.get(accountRef(data.centralUid));
+      const centralAccountRef = accountRef(data.centralUid);
+      const productUid = freshlyVerifiedProductUid || data.productUid;
+      const productLinkRef = db.collection('productAccountLinks').doc(`${productId}_${productUid}`);
+      const [accountSnapshot, productLinkSnapshot] = await Promise.all([
+        transaction.get(centralAccountRef),
+        transaction.get(productLinkRef),
+      ]);
       const account = accountSnapshot.data() || {};
+      if (!freshlyVerifiedProductUid && data.intent !== 'signup' && !account.productUids?.[productId]) {
+        throw new HttpsError('failed-precondition', 'This Bakayise account is not connected to an existing account for this product. Sign in to the product with its current method to connect it automatically, or choose product sign-up if you are new.');
+      }
       if (!Array.isArray(account.enabledProducts) || !account.enabledProducts.includes(productId)) {
         throw new HttpsError('permission-denied', 'This product is no longer enabled on the Bakayise account.');
       }
+      const mappedProductUid = account.productUids?.[productId];
+      if (mappedProductUid && mappedProductUid !== productUid) {
+        throw new HttpsError('already-exists', 'A different account for this product is already connected to this Bakayise identity. No data was changed.');
+      }
+      if (productLinkSnapshot.exists && productLinkSnapshot.data().centralUid !== data.centralUid) {
+        throw new HttpsError('already-exists', 'This product account is already connected to a different Bakayise identity. No data was changed.');
+      }
       transaction.delete(codeRef);
+      transaction.set(centralAccountRef, {
+        productUids: { ...(account.productUids || {}), [productId]: productUid },
+        enabledProducts: FieldValue.arrayUnion(productId),
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      transaction.set(productLinkRef, {
+        centralUid: data.centralUid,
+        productId,
+        productUid,
+        updatedAt: FieldValue.serverTimestamp(),
+        ...(productLinkSnapshot.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
+      }, { merge: true });
       identity = {
         centralUid: data.centralUid,
-        productUid: data.productUid,
+        productUid,
         displayName: typeof account.displayName === 'string' ? account.displayName : '',
         email: typeof account.email === 'string' ? account.email : '',
       };
@@ -212,90 +428,6 @@ exports.exchangeProductSignIn = onCall({ cors: allowedOrigins }, async (request)
     console.error(`Could not mint custom sign-in token for ${productId}.`, error);
     throw new HttpsError('failed-precondition', 'This product’s Firebase token signing access is not configured yet. Start the sign-in again later.');
   }
-});
-
-exports.startProductLink = onCall({ cors: allowedOrigins }, async (request) => {
-  const productId = productIdFrom(request.data);
-  const legacyIdToken = typeof request.data?.legacyIdToken === 'string' ? request.data.legacyIdToken : '';
-  if (!legacyIdToken || legacyIdToken.length > 10000) throw new HttpsError('invalid-argument', 'Sign in to your existing product account first.');
-  const integration = await getIntegration(productId);
-  let legacyIdentity;
-  try {
-    legacyIdentity = await getAuth(getProductApp(productId, integration)).verifyIdToken(legacyIdToken);
-  } catch (_) {
-    throw new HttpsError('permission-denied', 'The product account could not be verified. Sign in again and retry.');
-  }
-  const authTime = Number(legacyIdentity.auth_time || 0);
-  if (!authTime || Math.floor(Date.now() / 1000) - authTime > RECENT_AUTH_SECONDS) {
-    throw new HttpsError('failed-precondition', 'Sign in to your existing product account again, then retry linking.');
-  }
-
-  const code = createOpaqueCode();
-  await db.collection('pendingProductLinks').doc(hashCode(code)).create({
-    productId,
-    legacyUid: legacyIdentity.uid,
-    expiresAt: Timestamp.fromMillis(Date.now() + CODE_LIFETIME_MS),
-    consumed: false,
-    createdAt: FieldValue.serverTimestamp(),
-  });
-  return { linkCode: code };
-});
-
-exports.completeProductLink = onCall({ cors: allowedOrigins }, async (request) => {
-  const centralUid = assertSignedIn(request, { requireVerifiedEmail: true, requireRecentAuth: true });
-  const code = typeof request.data?.linkCode === 'string' ? request.data.linkCode : '';
-  if (!/^[A-Za-z0-9_-]{40,64}$/.test(code)) throw new HttpsError('invalid-argument', 'The account-link request is invalid or expired. Start again from the product.');
-
-  const challengeRef = db.collection('pendingProductLinks').doc(hashCode(code));
-  let linkedProductId = '';
-  try {
-    await db.runTransaction(async (transaction) => {
-      const challengeSnapshot = await transaction.get(challengeRef);
-      if (!challengeSnapshot.exists) throw new HttpsError('permission-denied', 'The account-link request is invalid or has already been used.');
-      const challenge = challengeSnapshot.data();
-      linkedProductId = challenge.productId;
-      if (challenge.consumed === true || challenge.expiresAt.toMillis() <= Date.now()) {
-        throw new HttpsError('permission-denied', 'The account-link request is invalid or has already been used.');
-      }
-
-      const accountRefForUser = accountRef(centralUid);
-      const accountLinkRef = db.collection('productAccountLinks').doc(`${challenge.productId}_${challenge.legacyUid}`);
-      const [accountSnapshot, linkSnapshot] = await Promise.all([
-        transaction.get(accountRefForUser),
-        transaction.get(accountLinkRef),
-      ]);
-      if (linkSnapshot.exists && linkSnapshot.data().centralUid !== centralUid) {
-        throw new HttpsError('already-exists', 'This product account is already linked to another Bakayise identity. Contact support; no data was changed.');
-      }
-      const account = accountSnapshot.data() || {};
-      const currentUid = account.productUids?.[challenge.productId];
-      if (currentUid && currentUid !== challenge.legacyUid) {
-        throw new HttpsError('already-exists', 'A different account for this product is already linked. Contact support; no data was changed.');
-      }
-      transaction.set(accountRefForUser, {
-        displayName: request.auth.token.name || '',
-        email: request.auth.token.email || '',
-        emailVerified: request.auth.token.email_verified === true,
-        productUids: { ...(account.productUids || {}), [challenge.productId]: challenge.legacyUid },
-        enabledProducts: FieldValue.arrayUnion(challenge.productId),
-        updatedAt: FieldValue.serverTimestamp(),
-        createdAt: account.createdAt || FieldValue.serverTimestamp(),
-      }, { merge: true });
-      transaction.set(accountLinkRef, {
-        centralUid,
-        productId: challenge.productId,
-        productUid: challenge.legacyUid,
-        createdAt: FieldValue.serverTimestamp(),
-      }, { merge: true });
-      transaction.delete(challengeRef);
-    });
-  } catch (error) {
-    if (error instanceof HttpsError) throw error;
-    console.error('Could not complete a product account link.', error);
-    throw new HttpsError('internal', 'Could not link that account. No product data was moved. Contact support if this continues.');
-  }
-
-  return { productId: linkedProductId };
 });
 
 exports.cleanExpiredAccountCodes = onSchedule({ schedule: 'every 24 hours', timeZone: 'Etc/UTC' }, async () => {

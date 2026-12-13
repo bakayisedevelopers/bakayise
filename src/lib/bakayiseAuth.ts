@@ -2,16 +2,10 @@ import { getApps, initializeApp, type FirebaseOptions } from 'firebase/app';
 import {
   browserLocalPersistence,
   createUserWithEmailAndPassword,
-  EmailAuthProvider,
   getRedirectResult,
   getAuth,
   GoogleAuthProvider,
-  linkWithCredential,
-  linkWithPopup,
-  linkWithRedirect,
   onAuthStateChanged,
-  reauthenticateWithCredential,
-  reauthenticateWithPopup,
   sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
@@ -60,11 +54,6 @@ export interface BakayiseAccountIdentity {
   providers: string[];
 }
 
-export interface BakayiseAccountSummary {
-  enabledProducts: string[];
-  productUids: Record<string, string>;
-}
-
 function toIdentity(user: User | null): BakayiseAccountIdentity | null {
   if (!user) return null;
   return {
@@ -82,10 +71,7 @@ export async function initializeBakayiseAccountClient() {
   const auth = getAuth(app);
   await setPersistence(auth, browserLocalPersistence);
   const functions = getFunctions(app, functionsRegion);
-  const getSummary = httpsCallable<Record<string, never>, BakayiseAccountSummary>(functions, 'getAccountSummary');
-  const enable = httpsCallable<{ productId: string }, BakayiseAccountSummary>(functions, 'enableProduct');
-  const beginProductSignIn = httpsCallable<{ productId: string; state: string }, { redirectUrl: string }>(functions, 'beginProductSignIn');
-  const completeProductLink = httpsCallable<{ linkCode: string }, { productId: string }>(functions, 'completeProductLink');
+  const beginProductSignIn = httpsCallable<{ productId: string; state: string; origin: string; intent: 'signin' | 'signup' }, { redirectUrl: string }>(functions, 'beginProductSignIn');
 
   return {
     consumeRedirectResult: async () => {
@@ -107,35 +93,6 @@ export async function initializeBakayiseAccountClient() {
       provider.setCustomParameters({ prompt: 'select_account' });
       if (preferGoogleRedirect()) await signInWithRedirect(auth, provider);
       else await signInWithPopup(auth, provider);
-    },
-    linkGoogle: async () => {
-      const user = auth.currentUser;
-      if (!user) throw new Error('Sign in before linking another sign-in method.');
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      if (preferGoogleRedirect()) await linkWithRedirect(user, provider);
-      else await linkWithPopup(user, provider);
-    },
-    linkEmailPassword: async (email: string, password: string) => {
-      const user = auth.currentUser;
-      if (!user) throw new Error('Sign in before linking another sign-in method.');
-      const credential = EmailAuthProvider.credential(email.trim(), password);
-      const result = await linkWithCredential(user, credential);
-      await sendEmailVerification(result.user);
-    },
-    reauthenticate: async (method: 'google' | 'password', password = '') => {
-      const user = auth.currentUser;
-      if (!user) throw new Error('Sign in to Bakayise before confirming your identity.');
-      if (method === 'google') {
-        await reauthenticateWithPopup(user, new GoogleAuthProvider());
-        return;
-      }
-      if (!user.email || !password) throw new Error('Enter your Bakayise password to confirm this account link.');
-      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
-    },
-    sendVerification: async () => {
-      if (!auth.currentUser) throw new Error('Sign in before requesting email verification.');
-      await sendEmailVerification(auth.currentUser);
     },
     sendPasswordReset: async (email: string) => {
       await sendPasswordResetEmail(auth, email.trim());
@@ -159,22 +116,19 @@ export async function initializeBakayiseAccountClient() {
     signOut: async () => {
       await signOut(auth);
     },
-    getSummary: async () => (await getSummary({})).data,
-    enableProduct: async (productId: string) => (await enable({ productId })).data,
-    beginProductSignIn: async (productId: string, state: string) => {
-      const result = await beginProductSignIn({ productId, state });
+    beginProductSignIn: async (productId: string, state: string, origin: string, intent: 'signin' | 'signup') => {
+      const result = await beginProductSignIn({ productId, state, origin, intent });
       window.location.assign(result.data.redirectUrl);
     },
-    completeProductLink: async (linkCode: string) => (await completeProductLink({ linkCode })).data,
   };
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
   'auth/invalid-credential': 'That email and password did not match. Check them and try again.',
   'auth/invalid-email': 'Enter a valid email address.',
-  'auth/email-already-in-use': 'An account already uses this email. Sign in with its existing method, then connect another method from your account page.',
+  'auth/email-already-in-use': 'An account already uses this email. Sign in with its existing method.',
   'auth/weak-password': 'Choose a password with at least 6 characters.',
-  'auth/account-exists-with-different-credential': 'This email already has another sign-in method. Sign in with that method first, then connect Google from your account page.',
+  'auth/account-exists-with-different-credential': 'This email already uses a different sign-in method. Sign in with that method instead.',
   'auth/credential-already-in-use': 'This sign-in method is already linked to another Bakayise account. Sign in to that account; do not create a second identity.',
   'auth/popup-blocked': 'Your browser blocked the Google sign-in window. Allow pop-ups for bakayise.com and try again.',
   'auth/popup-closed-by-user': 'The Google sign-in window closed before sign-in finished.',
@@ -192,5 +146,9 @@ export function getBakayiseAuthErrorMessage(error: unknown): string {
   const code = typeof error === 'object' && error && 'code' in error
     ? String((error as { code?: unknown }).code || '')
     : '';
+  const message = error instanceof Error ? error.message : '';
+  if (code === 'functions/failed-precondition' && message.includes('not connected to an existing account for this product')) {
+    return 'This Bakayise account is not connected to an existing product account yet. Sign in here using your existing product method first; Bakayise will connect it automatically. If you are new to this product, choose its sign-up option.';
+  }
   return ERROR_MESSAGES[code] || 'We could not complete that request. Please try again or contact Bakayise support.';
 }
