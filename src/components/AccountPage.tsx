@@ -57,7 +57,7 @@ export const AccountPage: FC = () => {
     }).catch(() => {
       if (disposed) return;
       setStatus('unavailable');
-      setErrorMessage('Bakayise sign-in is not configured on this website yet.');
+      setErrorMessage('Shared account access is not configured on this website yet.');
     });
 
     return () => {
@@ -140,6 +140,7 @@ export const AccountPage: FC = () => {
         <div className="mb-7 text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#007A87]">Bakayise account</p>
           <h1 id="account-title" className="mt-2 font-display text-2xl font-bold tracking-tight">{title}</h1>
+          {mode !== 'reset' && <p className="mt-3 text-sm leading-6 text-slate-600">This is the shared account used across Bakayise products. Existing signed-in product accounts connect automatically. Use password reset to set a shared password if you have not chosen one yet.</p>}
           {status === 'loading' && <p role="status" className="mt-2 text-sm text-slate-600">Checking your sign-in…</p>}
           {status === 'unavailable' && <p className="mt-2 text-sm text-slate-600">Sign-in is temporarily unavailable.</p>}
         </div>
@@ -149,7 +150,7 @@ export const AccountPage: FC = () => {
             <p className="text-center text-sm text-slate-700">Signed in as <strong className="break-all">{identity?.email || identity?.displayName}</strong></p>
             {pendingAction === 'product-sign-in' && <p role="status" className="text-center text-sm text-slate-600">Continuing to your product…</p>}
             {!identity?.emailVerified && <>
-              <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Verify your email address to use Bakayise sign-in with products.</p>
+              <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Verify your email address before continuing to a product.</p>
               <button type="button" onClick={() => void runAction('resend-verification', async () => {
                 await client?.sendVerificationEmail();
                 setNotice('A new verification link has been sent to your email address.');

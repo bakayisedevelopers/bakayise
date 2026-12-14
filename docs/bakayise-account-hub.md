@@ -2,30 +2,32 @@
 
 Bakayise Authentication in Firebase project `bakayise-company` is the central identity store. The `/account` page contains only authentication controls: email/password sign-in and account creation, Google sign-in, password reset, email verification and resend, and sign-out. It does not manage products, profiles, or account links.
 
-Each product keeps its own Firebase project, Auth user, Firestore data, profile, roles, rules, and onboarding. When a person successfully signs in to a product, the product web app attempts a central Bakayise sign-in using the same credential. Email/password uses the same email and password; Google reuses the Google credential. If the Bakayise account does not exist, the product creates it automatically. The product then sends both freshly authenticated Firebase ID tokens to `linkAuthenticatedProductAccount`. The function records the Bakayise UID ↔ product UID mapping without moving product data or granting product roles.
+Each product keeps its own Firebase project, Auth user, Firestore data, profile, roles, rules, and onboarding. When a verified product session is restored or created, the app sends a refreshed product ID token to `connectAuthenticatedProductSession`; product passwords and provider credentials never leave that project. The central function verifies the token against a fixed product project ID and requires a verified email.
 
-The central function requires both tokens to be recent and their email addresses to match. It does not match or merge accounts from an email string by itself. If the credentials cannot authenticate to the existing Bakayise identity (for example, the central account has a different password or a different sign-in method), the product login remains usable and the automatic connection reports that it could not complete. The user must authenticate with the correct central method before that identity can be connected. Duplicate product accounts remain separate and need an explicit data migration plan.
+If a central Auth user already exists for that verified email, the function records the mapping to the existing product UID. If the central Auth user does not exist yet, it stores a server-only pending mapping in `pendingProductAccounts`, keyed by a hash of the verified email. When the person later creates or opens their shared account, `beginProductSignIn` consumes that product's pending mapping and keeps the existing UID. Firestore rules deny browser access to these pending records. A product mapping does not copy data or grant roles.
+
+This handles users with different legacy product passwords without changing any of them. Once linked, the central account supplies each product with a custom token for its existing UID. Different verified email addresses or conflicting UID mappings still require explicit recovery; the system does not merge accounts on an unverified email alone.
 
 ## User flows
 
 ### New user registering in a product
 
-1. The user signs up to the selected product. The product creates its local Firebase Auth user and profile as it does today.
-2. After successful product setup, the browser creates or signs in to the matching Bakayise Auth account with that same email/password or Google credential.
-3. The product calls `linkAuthenticatedProductAccount` with its fixed product ID and freshly minted local ID token. The authenticated Bakayise callable receives the central ID token automatically.
-4. The function checks both recent authentications and matching emails, then records the two UIDs in `accounts/{bakayiseUid}` and `productAccountLinks/{productId}_{productUid}`.
+1. The user signs in or creates the shared account at `bakayise.com/account`, using the central project's enabled providers.
+2. The browser returns to the selected product through a state-checked callback.
+3. The product receives a custom token in its own Firebase project and creates only that product's account/profile if needed.
+4. The central mapping records the existing product UID; product profile, role, and entitlement checks still run locally.
 
 Creating a Bakayise identity does not create accounts in other products. Only the product the person chose gets a product account.
 
 ### Existing product users
 
-On their next successful product login, the app tries the same credential against Bakayise and records the mapping automatically. If the password or provider is different in Bakayise, the local product login is allowed to finish, but the mapping is not guessed from email equality. The user can resolve that credential conflict by signing in with their existing Bakayise method; no product data or UID is rewritten.
+On a restored or fresh verified product session, the app sends the product ID token to the central callable in the background. If there is not yet a central Auth identity, the function stores a pending mapping; the user sees no connection prompt and their product session stays active. The next central account handoff consumes the pending mapping. Existing central identities link directly when their verified email matches.
 
-### Central Bakayise sign-in to a product
+### Shared account handoff to a product
 
 1. A product creates a random `state` in `sessionStorage` and sends the browser to `https://bakayise.com/account` with its product ID, current origin, state, and `intent=signin` or `intent=signup`.
 2. Bakayise authenticates the user. The account page returns a short-lived, one-use code to the product callback at `/auth/bakayise/callback`.
-3. The product checks `state`, exchanges the code with `exchangeProductSignIn`, and calls `signInWithCustomToken` in its own Firebase project. A mapped local UID is retained. If the product is not mapped yet, a sign-in request must also include a valid existing product session; otherwise the server refuses to create an account. Explicit sign-up can create the first product account.
+3. The product checks `state`, exchanges the code with `exchangeProductSignIn`, and calls `signInWithCustomToken` in its own Firebase project. A mapped or pending local UID is retained. If there is no existing mapping, a sign-in request does not create a product account; explicit product sign-up creates only the selected product account.
 4. The product still performs its normal role, profile, entitlement, and onboarding checks. Bakayise claims do not grant product permissions.
 
 `beginProductSignIn` marks the requested product as enabled automatically. The account page has no product enablement interface.
@@ -48,6 +50,7 @@ All callables run in `us-central1`.
 | --- | --- |
 | `getAccountSummary` | Returns server-managed product mapping metadata for a signed-in central user. |
 | `enableProduct` | Marks a product available for the later account portal; not shown on `/account`. |
+| `connectAuthenticatedProductSession` | Verifies a product ID token; links it to an existing central account or stores a server-only pending mapping by verified email. |
 | `linkAuthenticatedProductAccount` | Verifies the product ID token for a fixed, confirmed project and records the UID mapping for a freshly signed-in Bakayise user. |
 | `beginProductSignIn` | Creates a one-use product handoff code, records sign-in versus sign-up intent, and enables the requested product. |
 | `exchangeProductSignIn` | Exchanges that code for a custom token signed for the product's own Firebase Auth project. |
@@ -61,7 +64,7 @@ Product IDs are `bakayise-konnector`, `bakayise-examifying`, `bakayise-uncedo`, 
 3. The central `productIntegrations/{productId}` document used for custom-token exchange must contain `enabled: true`, the exact confirmed `firebaseProjectId` above, and a `customTokenSignerServiceAccount` belonging to that product Firebase project.
 4. Token signing requires a dedicated Bakayise Functions runtime service account and `roles/iam.serviceAccountTokenCreator` on each dedicated product signer. The currently deployed default Compute runtime identity has broad Editor access; replace it before granting product signing rights.
 5. Token verification for automatic account connection uses the fixed project IDs above and freshly authenticated product tokens. It does not require accepting a client-selected project ID.
-6. The central `linkAuthenticatedProductAccount` callable CORS list includes Bakayise, custom product domains, Firebase Hosting `.web.app` domains, and their `.firebaseapp.com` aliases.
+6. The central callable CORS list includes Bakayise, custom product domains, Firebase Hosting `.web.app` domains, and their `.firebaseapp.com` aliases.
 
 The frontend Firebase settings are public web configuration. Keep deployment tokens and service-account credentials out of source code and browser bundles.
 

@@ -34,7 +34,7 @@ const functionsRegion = import.meta.env.VITE_FIREBASE_FUNCTIONS_REGION?.trim() |
 function getConfiguredApp() {
   const required = [firebaseConfig.apiKey, firebaseConfig.authDomain, firebaseConfig.projectId, firebaseConfig.appId];
   if (required.some((value) => typeof value !== 'string' || !value.trim())) {
-    throw new Error('Bakayise account sign-in is not configured on this website yet.');
+    throw new Error('Shared account access is not configured on this website yet.');
   }
 
   return getApps().find((candidate) => candidate.name === ACCOUNT_APP_NAME)
@@ -140,7 +140,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   'auth/unauthorized-domain': 'This website is not yet listed as an authorized domain in Firebase Authentication.',
   'auth/operation-not-allowed': 'This sign-in method is not enabled yet. Enable Email/Password and Google in Firebase Authentication.',
   'auth/network-request-failed': 'We could not reach Firebase. Check your connection and try again.',
-  'functions/failed-precondition': 'This product’s Bakayise sign-in connection is not configured yet. Please try again later.',
+  'functions/failed-precondition': 'This product’s shared account connection is not configured yet. Please try again later.',
   'functions/not-found': 'We could not find that product or account-link request.',
   'functions/permission-denied': 'This request could not be verified. Sign in again or contact support.',
   'functions/already-exists': 'This product account is already linked to a different Bakayise identity. The accounts were not combined.',
@@ -153,7 +153,7 @@ export function getBakayiseAuthErrorMessage(error: unknown): string {
     : '';
   const message = error instanceof Error ? error.message : '';
   if (code === 'functions/failed-precondition' && message.includes('not connected to an existing account for this product')) {
-    return 'This Bakayise account is not connected to an existing product account yet. Sign in here using your existing product method first; Bakayise will connect it automatically. If you are new to this product, choose its sign-up option.';
+    return 'This shared account is not connected to an existing product account yet. Sign in to that product with your existing account once; it will connect automatically. If you are new to this product, choose its account creation option.';
   }
   return ERROR_MESSAGES[code] || 'We could not complete that request. Please try again or contact Bakayise support.';
 }

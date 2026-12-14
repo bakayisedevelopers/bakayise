@@ -159,6 +159,94 @@ function accountRef(uid) {
   return db.collection('accounts').doc(uid);
 }
 
+function productAccountEmailRef(email) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const emailKey = crypto.createHash('sha256').update(normalizedEmail).digest('hex');
+  return db.collection('pendingProductAccounts').doc(emailKey);
+}
+
+async function savePendingProductIdentity(productId, productIdentity) {
+  const pendingRef = productAccountEmailRef(productIdentity.email);
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(pendingRef);
+    const pending = snapshot.data() || {};
+    const previous = pending.productAccounts?.[productId];
+    if (previous?.uid && previous.uid !== productIdentity.uid) {
+      throw new HttpsError('already-exists', 'A different account for this product is already waiting to be connected. No records were changed.');
+    }
+    transaction.set(pendingRef, {
+      productAccounts: {
+        ...(pending.productAccounts || {}),
+        [productId]: {
+          uid: productIdentity.uid,
+          email: String(productIdentity.email || '').trim().toLowerCase(),
+          emailVerified: true,
+          displayName: typeof productIdentity.name === 'string' ? productIdentity.name : '',
+          photoURL: typeof productIdentity.picture === 'string' ? productIdentity.picture : '',
+          updatedAt: FieldValue.serverTimestamp(),
+        },
+      },
+      updatedAt: FieldValue.serverTimestamp(),
+      ...(snapshot.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
+    }, { merge: true });
+  });
+  return pendingRef;
+}
+
+async function connectProductIdentityToCentralAccount(productId, productIdentity, centralUser, pendingRef = null) {
+  const centralUid = centralUser.uid;
+  const email = String(centralUser.email || productIdentity.email || '').trim().toLowerCase();
+  const accountDocument = accountRef(centralUid);
+  const productAccountRef = db.collection('productAccountLinks').doc(`${productId}_${productIdentity.uid}`);
+
+  await db.runTransaction(async (transaction) => {
+    const reads = [
+      transaction.get(accountDocument),
+      transaction.get(productAccountRef),
+    ];
+    if (pendingRef) reads.push(transaction.get(pendingRef));
+    const [accountSnapshot, linkSnapshot, pendingSnapshot] = await Promise.all(reads);
+    const account = accountSnapshot.data() || {};
+    const linkedProductUid = account.productUids?.[productId];
+    const pendingProduct = pendingSnapshot?.data()?.productAccounts?.[productId];
+    if (pendingProduct?.uid && pendingProduct.uid !== productIdentity.uid) {
+      throw new HttpsError('already-exists', 'A different account for this product is already waiting to be connected. No records were changed.');
+    }
+    if (linkSnapshot.exists && linkSnapshot.data().centralUid !== centralUid) {
+      throw new HttpsError('already-exists', 'This product account is already connected to a different shared account. No records were changed.');
+    }
+    if (linkedProductUid && linkedProductUid !== productIdentity.uid) {
+      throw new HttpsError('already-exists', 'A different account for this product is already connected to this shared account. No records were changed.');
+    }
+
+    transaction.set(accountDocument, {
+      displayName: account.displayName || centralUser.displayName || productIdentity.name || '',
+      email,
+      emailVerified: true,
+      photoURL: account.photoURL || centralUser.photoURL || productIdentity.picture || '',
+      productUids: { ...(account.productUids || {}), [productId]: productIdentity.uid },
+      enabledProducts: FieldValue.arrayUnion(productId),
+      updatedAt: FieldValue.serverTimestamp(),
+      ...(accountSnapshot.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
+    }, { merge: true });
+    transaction.set(productAccountRef, {
+      centralUid,
+      productId,
+      productUid: productIdentity.uid,
+      updatedAt: FieldValue.serverTimestamp(),
+      ...(linkSnapshot.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
+    }, { merge: true });
+    if (pendingProduct?.uid === productIdentity.uid) {
+      transaction.update(pendingRef, {
+        [`productAccounts.${productId}`]: FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+  });
+
+  return { centralUid, productUid: productIdentity.uid };
+}
+
 async function ensureAccount(uid, token = {}) {
   const ref = accountRef(uid);
   await db.runTransaction(async (transaction) => {
@@ -207,6 +295,46 @@ exports.enableProduct = onCall({ cors: allowedOrigins }, async (request) => {
   };
 });
 
+exports.connectAuthenticatedProductSession = onCall({ cors: allowedOrigins }, async (request) => {
+  const productId = productIdFrom(request.data);
+  await getIntegration(productId);
+  const productIdToken = typeof request.data?.productIdToken === 'string' ? request.data.productIdToken : '';
+  if (!productIdToken || productIdToken.length > 10000) {
+    throw new HttpsError('invalid-argument', 'A product session token is required.');
+  }
+
+  let productIdentity;
+  try {
+    productIdentity = await getAuth(getProductVerificationApp(productId)).verifyIdToken(productIdToken, true);
+  } catch (_) {
+    throw new HttpsError('permission-denied', 'The active product session could not be verified.');
+  }
+  if (productIdentity.email_verified !== true || !String(productIdentity.email || '').trim()) {
+    return { connected: false, reason: 'verified-email-required' };
+  }
+
+  const email = String(productIdentity.email || '').trim().toLowerCase();
+  let centralUser;
+  try {
+    try {
+      centralUser = await getAuth(centralApp).getUserByEmail(email);
+    } catch (error) {
+      if (error?.code !== 'auth/user-not-found') throw error;
+      await savePendingProductIdentity(productId, productIdentity);
+      return { connected: true, pendingCentralAccount: true, productId };
+    }
+    if (centralUser.disabled) throw new HttpsError('permission-denied', 'The shared account is disabled. Contact support for help.');
+    if (!centralUser.emailVerified) centralUser = await getAuth(centralApp).updateUser(centralUser.uid, { emailVerified: true });
+    await connectProductIdentityToCentralAccount(productId, productIdentity, centralUser, productAccountEmailRef(email));
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error(`Could not connect an authenticated ${productId} session.`, error);
+    throw new HttpsError('internal', 'The account connection could not be completed yet. The product session is unchanged.');
+  }
+
+  return { connected: true, productId };
+});
+
 exports.beginProductSignIn = onCall({ cors: allowedOrigins }, async (request) => {
   const centralUid = assertSignedIn(request, { requireVerifiedEmail: true });
   const productId = productIdFrom(request.data);
@@ -224,8 +352,28 @@ exports.beginProductSignIn = onCall({ cors: allowedOrigins }, async (request) =>
   const integration = await getIntegration(productId);
   const accountRefForUser = await ensureAccount(centralUid, request.auth.token);
   await accountRefForUser.set({ enabledProducts: FieldValue.arrayUnion(productId), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  const account = await accountRefForUser.get();
-  const accountData = account.data() || {};
+  let account = await accountRefForUser.get();
+  let accountData = account.data() || {};
+  if (!accountData.productUids?.[productId]) {
+    const email = String(request.auth.token.email || '').trim().toLowerCase();
+    if (email) {
+      const pendingRef = productAccountEmailRef(email);
+      const pendingSnapshot = await pendingRef.get();
+      const pendingProduct = pendingSnapshot.data()?.productAccounts?.[productId];
+      if (pendingProduct?.uid && pendingProduct.emailVerified === true) {
+        const centralUser = await getAuth(centralApp).getUser(centralUid);
+        await connectProductIdentityToCentralAccount(productId, {
+          uid: pendingProduct.uid,
+          email: pendingProduct.email,
+          email_verified: true,
+          name: pendingProduct.displayName || '',
+          picture: pendingProduct.photoURL || '',
+        }, centralUser, pendingRef);
+        account = await accountRefForUser.get();
+        accountData = account.data() || {};
+      }
+    }
+  }
 
   const code = createOpaqueCode();
   const expiresAt = Timestamp.fromMillis(Date.now() + CODE_LIFETIME_MS);
@@ -342,14 +490,9 @@ exports.exchangeProductSignIn = onCall({ cors: allowedOrigins }, async (request)
   if (existingProductIdToken) {
     let existingProductIdentity;
     try {
-      existingProductIdentity = await getAuth(getProductVerificationApp(productId)).verifyIdToken(existingProductIdToken);
+      existingProductIdentity = await getAuth(getProductVerificationApp(productId)).verifyIdToken(existingProductIdToken, true);
     } catch (_) {
       throw new HttpsError('permission-denied', 'The existing product session could not be verified. Sign in to the product again.');
-    }
-    const authTime = Number(existingProductIdentity.auth_time || 0);
-    const nowSeconds = Math.floor(Date.now() / 1000);
-    if (!authTime || nowSeconds - authTime > RECENT_AUTH_SECONDS || authTime > nowSeconds + 60) {
-      throw new HttpsError('failed-precondition', 'Sign in to your existing product account again, then continue with Bakayise.');
     }
     const accountSnapshot = await accountRef(pendingCode.centralUid).get();
     const centralEmail = String(accountSnapshot.data()?.email || '').trim().toLowerCase();
