@@ -9,14 +9,17 @@ import {
   sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
+  updatePassword,
   updateProfile,
   type User,
 } from 'firebase/auth';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { resolveAccountAuthDomain } from './accountAuthDomain.js';
 
 const firebaseConfig: FirebaseOptions = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -37,8 +40,12 @@ function getConfiguredApp() {
     throw new Error('Shared account access is not configured on this website yet.');
   }
 
+  const accountConfig = {
+    ...firebaseConfig,
+    authDomain: resolveAccountAuthDomain(firebaseConfig.projectId || '', firebaseConfig.authDomain || ''),
+  };
   return getApps().find((candidate) => candidate.name === ACCOUNT_APP_NAME)
-    ?? initializeApp(firebaseConfig, ACCOUNT_APP_NAME);
+    ?? initializeApp(accountConfig, ACCOUNT_APP_NAME);
 }
 
 function preferGoogleRedirect() {
@@ -72,10 +79,15 @@ export async function initializeBakayiseAccountClient() {
   await setPersistence(auth, browserLocalPersistence);
   const functions = getFunctions(app, functionsRegion);
   const beginProductSignIn = httpsCallable<{ productId: string; state: string; origin: string; intent: 'signin' | 'signup' }, { redirectUrl: string }>(functions, 'beginProductSignIn');
+  const beginCredentialMigration = httpsCallable<{ productId: string; state: string; origin: string }, { redirectUrl: string }>(functions, 'beginBakayiseCredentialMigration');
+  const exchangeCredentialMigration = httpsCallable<{ code: string; state: string }, { centralCustomToken: string; centralUid: string; email: string }>(functions, 'exchangeBakayiseCredentialMigration');
+  const completeCredentialMigration = httpsCallable<{ code: string }, { callbackUrl: string }>(functions, 'completeBakayiseCredentialMigration');
 
   return {
     consumeRedirectResult: async () => {
-      await getRedirectResult(auth);
+      const redirectResult = await getRedirectResult(auth);
+      await auth.authStateReady();
+      return toIdentity(redirectResult?.user || auth.currentUser);
     },
     observe: (onNext: (identity: BakayiseAccountIdentity | null) => void, onError: (error: unknown) => void) =>
       onAuthStateChanged(auth, (user) => onNext(toIdentity(user)), onError),
@@ -86,13 +98,18 @@ export async function initializeBakayiseAccountClient() {
       const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
       const name = displayName.trim();
       if (name) await updateProfile(credential.user, { displayName: name });
-      await sendEmailVerification(credential.user);
+      await sendEmailVerification(credential.user, { url: window.location.href });
     },
     signInWithGoogle: async () => {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
-      if (preferGoogleRedirect()) await signInWithRedirect(auth, provider);
-      else await signInWithPopup(auth, provider);
+      if (preferGoogleRedirect()) {
+        await signInWithRedirect(auth, provider);
+        return null;
+      }
+      const credential = await signInWithPopup(auth, provider);
+      await credential.user.getIdToken(true);
+      return toIdentity(credential.user);
     },
     sendPasswordReset: async (email: string) => {
       await sendPasswordResetEmail(auth, email.trim());
@@ -125,6 +142,27 @@ export async function initializeBakayiseAccountClient() {
       const result = await beginProductSignIn({ productId, state, origin, intent });
       window.location.assign(result.data.redirectUrl);
     },
+    exchangeCredentialMigration: async (code: string, state: string) => {
+      const result = await exchangeCredentialMigration({ code, state });
+      const credential = await signInWithCustomToken(auth, result.data.centralCustomToken);
+      if (credential.user.uid !== result.data.centralUid) {
+        await signOut(auth);
+        throw new Error('The password migration link returned a different Bakayise account. Start again from Examifying.');
+      }
+      return toIdentity(credential.user);
+    },
+    completeCredentialMigration: async (code: string, newPassword: string) => {
+      const user = auth.currentUser;
+      if (!user) throw new Error('Sign in to Bakayise before setting your password.');
+      await updatePassword(user, newPassword);
+      await user.getIdToken(true);
+      const result = await completeCredentialMigration({ code });
+      return result.data.callbackUrl;
+    },
+    waitForCurrentIdentity: async () => {
+      await auth.authStateReady();
+      return toIdentity(auth.currentUser);
+    },
   };
 }
 
@@ -152,6 +190,7 @@ export function getBakayiseAuthErrorMessage(error: unknown): string {
     ? String((error as { code?: unknown }).code || '')
     : '';
   const message = error instanceof Error ? error.message : '';
+  if (message.toLowerCase().includes('password migration')) return message;
   if (code === 'functions/failed-precondition' && message.includes('not connected to an existing account for this product')) {
     return 'This shared account is not connected to an existing product account yet. Sign in to that product with your existing account once; it will connect automatically. If you are new to this product, choose its account creation option.';
   }

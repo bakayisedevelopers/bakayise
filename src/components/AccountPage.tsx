@@ -4,6 +4,18 @@ import type { BakayiseAccountIdentity } from '../lib/bakayiseAuth';
 type AccountClient = Awaited<ReturnType<typeof import('../lib/bakayiseAuth').initializeBakayiseAccountClient>>;
 type PageStatus = 'loading' | 'signed-out' | 'signed-in' | 'unavailable';
 type FormMode = 'sign-in' | 'sign-up' | 'reset';
+type CredentialMigration = { code: string; state: string; uid: string; createdAt: number };
+
+const PRODUCT_LABELS: Record<string, string> = {
+  'bakayise-assistant': 'Bakayise Assistant',
+  'bakayise-examifying': 'Examifying',
+  'bakayise-konnector': 'Konnector',
+  'bakayise-uncedo': 'Uncedo',
+  'bakayise-uncedo-admin': 'Uncedo',
+  'bakayise-uncedo-helpers': 'Uncedo',
+};
+
+const CREDENTIAL_MIGRATION_SESSION_KEY = 'bakayise-credential-migration';
 
 const fieldClass = 'mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-3 text-sm text-[#0F1B24] shadow-sm focus:border-[#008B99] focus:outline-none focus:ring-2 focus:ring-[#008B99]/20';
 const primaryButtonClass = 'inline-flex w-full justify-center items-center gap-2 rounded-lg bg-[#0F1B24] px-5 py-3 text-sm font-semibold text-white hover:bg-[#084C61] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] focus-visible:ring-offset-2';
@@ -21,15 +33,19 @@ export const AccountPage: FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [notice, setNotice] = useState('');
   const [pendingAction, setPendingAction] = useState('');
-  const [mode, setMode] = useState<FormMode>('sign-in');
+  const [mode, setMode] = useState<FormMode>(() => readQuery('intent') === 'signup' ? 'sign-up' : 'sign-in');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [credentialMigration, setCredentialMigration] = useState<CredentialMigration | null>(null);
   const autoRedirected = useRef(false);
   const requestedProductId = readQuery('product');
   const returnState = readQuery('state');
   const returnOrigin = readQuery('origin');
-  const requestedIntent = readQuery('intent') === 'signup' ? 'signup' : 'signin';
+  const migrationFlow = readQuery('migration') === '1';
+  const activeIntent = mode === 'sign-up' ? 'signup' : 'signin';
+  const requestedProductName = PRODUCT_LABELS[requestedProductId] || '';
 
   useEffect(() => {
     let disposed = false;
@@ -40,15 +56,64 @@ export const AccountPage: FC = () => {
       if (disposed) return;
       setClient(accountClient);
       try {
-        await accountClient.consumeRedirectResult();
+        const redirectIdentity = await accountClient.consumeRedirectResult();
+        if (redirectIdentity) {
+          setIdentity(redirectIdentity);
+          setStatus('signed-in');
+        }
       } catch (error) {
         if (!disposed) setErrorMessage(authModule.getBakayiseAuthErrorMessage(error));
+      }
+      const migrationCode = readQuery('migrationCode');
+      const migrationState = readQuery('state');
+      // Product sign-in handoffs also use the `state` query parameter. Only
+      // consume it as a password-migration callback when the unique migration
+      // code is present; otherwise keep the product handoff URL intact so the
+      // verification email can return to the correct product.
+      if (migrationCode) {
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.hash}`);
+        if (!migrationCode || !migrationState) {
+          sessionStorage.removeItem(CREDENTIAL_MIGRATION_SESSION_KEY);
+          if (!disposed) setErrorMessage(`This password setup link is incomplete. Return to ${requestedProductName || 'your product'} and start again.`);
+        } else {
+          try {
+            const migratedIdentity = await accountClient.exchangeCredentialMigration(migrationCode, migrationState);
+            if (!migratedIdentity) throw new Error(`The account identity could not be verified. Start again from ${requestedProductName || 'your product'}.`);
+            const pendingMigration = { code: migrationCode, state: migrationState, uid: migratedIdentity.uid, createdAt: Date.now() };
+            sessionStorage.setItem(CREDENTIAL_MIGRATION_SESSION_KEY, JSON.stringify(pendingMigration));
+            if (!disposed) setCredentialMigration(pendingMigration);
+          } catch (error) {
+            sessionStorage.removeItem(CREDENTIAL_MIGRATION_SESSION_KEY);
+            if (!disposed) setErrorMessage(authModule.getBakayiseAuthErrorMessage(error));
+          }
+        }
+      } else {
+        try {
+          const storedMigration = JSON.parse(sessionStorage.getItem(CREDENTIAL_MIGRATION_SESSION_KEY) || 'null') as CredentialMigration | null;
+          const signedInIdentity = await accountClient.waitForCurrentIdentity();
+          const age = Date.now() - Number(storedMigration?.createdAt || 0);
+          if (storedMigration && signedInIdentity?.uid === storedMigration.uid
+            && Number.isFinite(age) && age >= 0 && age <= 15 * 60 * 1000) {
+            if (!disposed) setCredentialMigration(storedMigration);
+          } else if (storedMigration) {
+            sessionStorage.removeItem(CREDENTIAL_MIGRATION_SESSION_KEY);
+          }
+        } catch {
+          sessionStorage.removeItem(CREDENTIAL_MIGRATION_SESSION_KEY);
+        }
       }
       if (disposed) return;
       unsubscribe = accountClient.observe((nextIdentity) => {
         if (disposed) return;
         setIdentity(nextIdentity);
         setStatus(nextIdentity ? 'signed-in' : 'signed-out');
+        if (nextIdentity && requestedProductId && !nextIdentity.emailVerified) {
+          void accountClient.refresh().then((refreshedIdentity) => {
+            if (disposed || !refreshedIdentity) return;
+            setIdentity(refreshedIdentity);
+            setStatus('signed-in');
+          }).catch(() => {});
+        }
       }, (error) => {
         if (disposed) return;
         setErrorMessage(authModule.getBakayiseAuthErrorMessage(error));
@@ -79,13 +144,13 @@ export const AccountPage: FC = () => {
     autoRedirected.current = true;
     setErrorMessage('');
     setPendingAction('product-sign-in');
-    void client.beginProductSignIn(requestedProductId, returnState, returnOrigin, requestedIntent).catch(async (error) => {
+    void client.beginProductSignIn(requestedProductId, returnState, returnOrigin, activeIntent).catch(async (error) => {
       const { getBakayiseAuthErrorMessage } = await import('../lib/bakayiseAuth');
       setErrorMessage(getBakayiseAuthErrorMessage(error));
       setPendingAction('');
       autoRedirected.current = false;
     });
-  }, [client, identity, requestedIntent, requestedProductId, returnOrigin, returnState, status]);
+  }, [activeIntent, client, identity, requestedProductId, returnOrigin, returnState, status]);
 
   const runAction = async (action: string, callback: () => Promise<unknown>) => {
     setErrorMessage('');
@@ -125,14 +190,56 @@ export const AccountPage: FC = () => {
     }
   };
 
-  const beginGoogleSignIn = () => runAction('google', () => client!.signInWithGoogle());
+  const submitCredentialMigration = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!client || !credentialMigration) return;
+    setErrorMessage('');
+    setNotice('');
+    if (password.length < 8) {
+      setErrorMessage('Choose a password with at least 8 characters.');
+      return;
+    }
+    if (password !== passwordConfirmation) {
+      setErrorMessage('The passwords do not match.');
+      return;
+    }
+    setPendingAction('credential-migration');
+    try {
+      const callbackUrl = await client.completeCredentialMigration(credentialMigration.code, password);
+      sessionStorage.removeItem(CREDENTIAL_MIGRATION_SESSION_KEY);
+      setNotice(`Your Bakayise password is set. Returning you to ${requestedProductName || 'your product'}…`);
+      window.setTimeout(() => window.location.assign(callbackUrl), 700);
+    } catch (error) {
+      const { getBakayiseAuthErrorMessage } = await import('../lib/bakayiseAuth');
+      setErrorMessage(getBakayiseAuthErrorMessage(error));
+    } finally {
+      setPendingAction('');
+    }
+  };
+
+  const beginGoogleSignIn = () => runAction('google', async () => {
+    const googleIdentity = await client!.signInWithGoogle();
+    // Mobile Google sign-in uses a full-page redirect. Its result is consumed
+    // during initialization; popup sign-in can update the page immediately.
+    if (googleIdentity) {
+      setIdentity(googleIdentity);
+      setStatus('signed-in');
+    }
+  });
   const signOut = () => runAction('sign-out', async () => {
     await client?.signOut();
     setIdentity(null);
     setMode('sign-in');
   });
 
-  const title = mode === 'sign-in' ? 'Sign in to Bakayise' : mode === 'sign-up' ? 'Create your Bakayise account' : 'Reset your password';
+  const title = credentialMigration ? 'Set your Bakayise password'
+    : mode === 'sign-in'
+      ? migrationFlow && requestedProductName ? `Connect your ${requestedProductName} account`
+        : requestedProductName ? `Sign in to ${requestedProductName} with your Bakayise account` : 'Sign in to your Bakayise account'
+      : mode === 'sign-up'
+        ? migrationFlow && requestedProductName ? `Create a Bakayise account to keep your ${requestedProductName} profile`
+          : requestedProductName ? `Create a Bakayise account to use ${requestedProductName}` : 'Create your Bakayise account'
+        : 'Reset your password';
 
   return (
     <main className="min-h-screen bg-[#FAFAFA] px-5 py-10 text-[#0F1B24] sm:grid sm:place-items-center">
@@ -140,12 +247,33 @@ export const AccountPage: FC = () => {
         <div className="mb-7 text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#007A87]">Bakayise account</p>
           <h1 id="account-title" className="mt-2 font-display text-2xl font-bold tracking-tight">{title}</h1>
-          {mode !== 'reset' && <p className="mt-3 text-sm leading-6 text-slate-600">This is the shared account used across Bakayise products. Existing signed-in product accounts connect automatically. Use password reset to set a shared password if you have not chosen one yet.</p>}
+          {credentialMigration
+            ? <p className="mt-3 text-sm leading-6 text-slate-600">Finish connecting your existing {requestedProductName || 'product'} account to your Bakayise account.</p>
+            : mode !== 'reset' && (migrationFlow
+              ? <p className="mt-3 text-sm leading-6 text-slate-600">Your {requestedProductName || 'product'} account already exists. Sign in to Bakayise if you already have an account, or create one and verify its email. We’ll return here to connect your existing profile, access, and records.</p>
+              : <p className="mt-3 text-sm leading-6 text-slate-600">This is the shared account used across Bakayise products. Existing signed-in product accounts connect automatically. Use password reset to set a shared password if you have not chosen one yet.</p>)}
           {status === 'loading' && <p role="status" className="mt-2 text-sm text-slate-600">Checking your sign-in…</p>}
           {status === 'unavailable' && <p className="mt-2 text-sm text-slate-600">Sign-in is temporarily unavailable.</p>}
         </div>
 
-        {status === 'signed-in' ? (
+        {credentialMigration ? (
+          <form onSubmit={(event) => void submitCredentialMigration(event)} className="space-y-5">
+            <p className="text-center text-sm leading-6 text-slate-700">
+              Your previous {requestedProductName || 'product'} sign-in is connected. Set a Bakayise password once so you can use the same account across Bakayise products.
+            </p>
+            <p className="text-center text-sm text-slate-700">Account: <strong className="break-all">{identity?.email || 'Verified Bakayise account'}</strong></p>
+            <label className="block text-sm font-medium text-slate-700">New Bakayise password
+              <input className={fieldClass} type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">Confirm new password
+              <input className={fieldClass} type="password" autoComplete="new-password" minLength={8} value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} required />
+            </label>
+            <button type="submit" disabled={!client || pendingAction !== ''} className={primaryButtonClass}>
+              {pendingAction === 'credential-migration' ? 'Saving password…' : 'Set Bakayise password'}
+            </button>
+            <p className="text-center text-xs leading-5 text-slate-500">Your existing {requestedProductName || 'product'} profile and access stay in place. This step does not delete your previous product sign-in.</p>
+          </form>
+        ) : status === 'signed-in' ? (
           <div className="space-y-5">
             <p className="text-center text-sm text-slate-700">Signed in as <strong className="break-all">{identity?.email || identity?.displayName}</strong></p>
             {pendingAction === 'product-sign-in' && <p role="status" className="text-center text-sm text-slate-600">Continuing to your product…</p>}

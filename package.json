@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build && vite build --ssr src/render-static.tsx --outDir .ssr && node scripts/prerender.mjs",
+    "test:auth-domain": "node --test tests/accountAuthDomain.test.js",
     "preview": "vite preview",
     "clean": "rm -rf dist .ssr server.js",
     "lint": "tsc --noEmit"
