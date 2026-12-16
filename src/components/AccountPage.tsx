@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FC, type FormEvent } from 'react';
+import { Check, LoaderCircle, UserRound } from 'lucide-react';
 import type { BakayiseAccountIdentity } from '../lib/bakayiseAuth';
 
 type AccountClient = Awaited<ReturnType<typeof import('../lib/bakayiseAuth').initializeBakayiseAccountClient>>;
@@ -39,13 +40,35 @@ export const AccountPage: FC = () => {
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [credentialMigration, setCredentialMigration] = useState<CredentialMigration | null>(null);
+  const [profileName, setProfileName] = useState('');
+  const [profilePhone, setProfilePhone] = useState('');
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
   const autoRedirected = useRef(false);
   const requestedProductId = readQuery('product');
+  const editProfileIntent = readQuery('edit') === 'profile' || (typeof window !== 'undefined' && window.location.pathname === '/account/profile');
   const returnState = readQuery('state');
   const returnOrigin = readQuery('origin');
   const migrationFlow = readQuery('migration') === '1';
   const activeIntent = mode === 'sign-up' ? 'signup' : 'signin';
   const requestedProductName = PRODUCT_LABELS[requestedProductId] || '';
+
+  useEffect(() => {
+    if (status !== 'signed-in' || !identity || !client || requestedProductId) return;
+    let disposed = false;
+    setProfileLoading(true);
+    void client.getAccountProfile().then((profile) => {
+      if (disposed) return;
+      const data = profile || {};
+      setProfileName(typeof data.displayName === 'string' && data.displayName.trim() ? data.displayName : identity.displayName || '');
+      setProfilePhone(typeof data.phoneNumber === 'string' ? data.phoneNumber : '');
+    }).catch(() => {
+      if (!disposed) setProfileName(identity.displayName || '');
+    }).finally(() => {
+      if (!disposed) setProfileLoading(false);
+    });
+    return () => { disposed = true; };
+  }, [client, identity, requestedProductId, status]);
 
   useEffect(() => {
     let disposed = false;
@@ -217,6 +240,24 @@ export const AccountPage: FC = () => {
     }
   };
 
+  const submitProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!client) return;
+    setErrorMessage('');
+    setNotice('');
+    setProfileSaving(true);
+    try {
+      const updated = await client.updateAccountProfile(profileName, profilePhone);
+      if (updated) setIdentity(updated);
+      setNotice('Your Bakayise profile has been updated. Connected products will use these details.');
+    } catch (error) {
+      const { getBakayiseAuthErrorMessage } = await import('../lib/bakayiseAuth');
+      setErrorMessage(getBakayiseAuthErrorMessage(error));
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
   const beginGoogleSignIn = () => runAction('google', async () => {
     const googleIdentity = await client!.signInWithGoogle();
     // The popup returns the verified identity to this page on both mobile and
@@ -233,6 +274,7 @@ export const AccountPage: FC = () => {
   });
 
   const title = credentialMigration ? 'Set your Bakayise password'
+    : status === 'signed-in' && !requestedProductId ? (editProfileIntent ? 'Edit your Bakayise profile' : 'Your Bakayise profile')
     : mode === 'sign-in'
       ? migrationFlow && requestedProductName ? `Connect your ${requestedProductName} account`
         : requestedProductName ? `Sign in to ${requestedProductName} with your Bakayise account` : 'Sign in to your Bakayise account'
@@ -247,7 +289,9 @@ export const AccountPage: FC = () => {
         <div className="mb-7 text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#007A87]">Bakayise account</p>
           <h1 id="account-title" className="mt-2 font-display text-2xl font-bold tracking-tight">{title}</h1>
-          {credentialMigration
+          {status === 'signed-in' && !requestedProductId
+            ? <p className="mt-3 text-sm leading-6 text-slate-600">Your name and phone number are shared with connected Bakayise products. Your sign-in email stays managed by your authentication provider.</p>
+            : credentialMigration
             ? <p className="mt-3 text-sm leading-6 text-slate-600">Finish connecting your existing {requestedProductName || 'product'} account to your Bakayise account.</p>
             : mode !== 'reset' && (migrationFlow
               ? <p className="mt-3 text-sm leading-6 text-slate-600">Your {requestedProductName || 'product'} account already exists. Sign in to Bakayise if you already have an account, or create one and verify its email. We’ll return here to connect your existing profile, access, and records.</p>
@@ -277,6 +321,21 @@ export const AccountPage: FC = () => {
           <div className="space-y-5">
             <p className="text-center text-sm text-slate-700">Signed in as <strong className="break-all">{identity?.email || identity?.displayName}</strong></p>
             {pendingAction === 'product-sign-in' && <p role="status" className="text-center text-sm text-slate-600">Continuing to your product…</p>}
+            {!requestedProductId && <form onSubmit={(event) => void submitProfile(event)} className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="flex items-center gap-2"><UserRound className="h-4 w-4 text-[#007A87]" /><h2 className="text-sm font-semibold text-[#0F1B24]">Edit your profile</h2></div>
+              {profileLoading ? <p role="status" className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />Loading profile…</p> : <>
+                <label className="block text-sm font-medium text-slate-700">Full name
+                  <input className={fieldClass} type="text" autoComplete="name" minLength={1} maxLength={100} value={profileName} onChange={(event) => setProfileName(event.target.value)} required />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">Phone number
+                  <input className={fieldClass} type="tel" autoComplete="tel" maxLength={40} value={profilePhone} onChange={(event) => setProfilePhone(event.target.value)} placeholder="Optional" />
+                </label>
+                <div className="rounded-lg bg-white px-3.5 py-3 text-sm text-slate-600"><span className="block text-xs font-medium text-slate-500">Email address</span>{identity?.email || 'Not available'}</div>
+                <button type="submit" disabled={!client || profileSaving || profileLoading} className={primaryButtonClass}>
+                  {profileSaving ? <><LoaderCircle className="h-4 w-4 animate-spin" />Saving…</> : <><Check className="h-4 w-4" />Save profile</>}
+                </button>
+              </>}
+            </form>}
             {!identity?.emailVerified && <>
               <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Verify your email address before continuing to a product.</p>
               <button type="button" onClick={() => void runAction('resend-verification', async () => {

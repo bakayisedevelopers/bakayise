@@ -63,7 +63,7 @@ export default function App({ routePath }: AppProps) {
     robots?.setAttribute('content', metadata.robots || 'index,follow');
   }, [metadata.description, metadata.path, metadata.title]);
 
-  if (path === '/account') return <AccountPage />;
+  if (path === '/account' || path === '/account/profile') return <AccountPage />;
   if (path === '/about') return <AboutPage />;
   if (path === '/contact') return <ContactPage />;
   if (path === '/products/konnector') return <KonnectorPageView />;

@@ -49,6 +49,10 @@
         "destination": "/terms/index.html"
       },
       {
+        "source": "/account/profile",
+        "destination": "/account/index.html"
+      },
+      {
         "source": "/account",
         "destination": "/account/index.html"
       },

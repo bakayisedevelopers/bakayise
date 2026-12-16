@@ -18,6 +18,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { doc, getDoc, getFirestore } from 'firebase/firestore';
 import { resolveAccountAuthDomain } from './accountAuthDomain.js';
 
 const firebaseConfig: FirebaseOptions = {
@@ -77,6 +78,7 @@ export async function initializeBakayiseAccountClient() {
   const beginCredentialMigration = httpsCallable<{ productId: string; state: string; origin: string }, { redirectUrl: string }>(functions, 'beginBakayiseCredentialMigration');
   const exchangeCredentialMigration = httpsCallable<{ code: string; state: string }, { centralCustomToken: string; centralUid: string; email: string }>(functions, 'exchangeBakayiseCredentialMigration');
   const completeCredentialMigration = httpsCallable<{ code: string }, { callbackUrl: string }>(functions, 'completeBakayiseCredentialMigration');
+  const updateAccountProfile = httpsCallable<{ displayName: string; phoneNumber: string }, { displayName: string; phoneNumber: string }>(functions, 'updateBakayiseAccountProfile');
 
   return {
     consumeRedirectResult: async () => {
@@ -153,6 +155,22 @@ export async function initializeBakayiseAccountClient() {
     waitForCurrentIdentity: async () => {
       await auth.authStateReady();
       return toIdentity(auth.currentUser);
+    },
+    getAccountProfile: async () => {
+      const user = auth.currentUser;
+      if (!user) throw new Error('Sign in to Bakayise before viewing your profile.');
+      const snapshot = await getDoc(doc(getFirestore(app), 'accounts', user.uid));
+      return snapshot.exists() ? snapshot.data() : null;
+    },
+    updateAccountProfile: async (displayName: string, phoneNumber: string) => {
+      const user = auth.currentUser;
+      if (!user) throw new Error('Sign in to Bakayise before updating your profile.');
+      const result = await updateAccountProfile({ displayName, phoneNumber });
+      await user.reload();
+      await user.getIdToken(true);
+      const updatedIdentity = toIdentity(user);
+      if (!updatedIdentity) throw new Error('Bakayise could not refresh the updated account profile.');
+      return { ...updatedIdentity, phoneNumber: result.data.phoneNumber };
     },
   };
 }

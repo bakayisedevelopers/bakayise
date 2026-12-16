@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const { applicationDefault, getApps, initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { buildProductSessionClaims } = require('./productSessionClaims');
+const { KONNECTOR_PRODUCT_ID, parseWorkspaceMemberIdentifier, resolveKonnectorProductUid } = require('./productWorkspaceMembership');
 const { safeAuthErrorCode, verifyProductIdToken } = require('./productSessionVerification');
 const { hasVerifiedProductEmail, productEmailMatchesCentral } = require('./productIdentityEligibility');
 const { FieldValue, Timestamp, getFirestore } = require('firebase-admin/firestore');
@@ -90,6 +91,10 @@ const CODE_LIFETIME_MS = 5 * 60 * 1000;
 const CREDENTIAL_MIGRATION_CODE_LIFETIME_MS = 15 * 60 * 1000;
 const CREDENTIAL_MIGRATION_PRODUCT_IDS = new Set(['bakayise-examifying', 'bakayise-konnector']);
 const RECENT_AUTH_SECONDS = 15 * 60;
+const KONNECTOR_WORKSPACE_ADMIN_EMAILS = new Set([
+  'developer.obie@gmail.com',
+  'bakayise.developers@gmail.com',
+]);
 
 function productLabel(productId) {
   if (productId === 'bakayise-konnector') return 'Konnector';
@@ -363,6 +368,32 @@ exports.getAccountSummary = onCall({ cors: allowedOrigins }, async (request) => 
       : [],
     productUids: account.productUids && typeof account.productUids === 'object' ? account.productUids : {},
   };
+});
+
+exports.updateBakayiseAccountProfile = onCall({ cors: allowedOrigins }, async (request) => {
+  const uid = assertSignedIn(request);
+  const displayName = typeof request.data?.displayName === 'string' ? request.data.displayName.trim() : '';
+  const phoneNumber = typeof request.data?.phoneNumber === 'string' ? request.data.phoneNumber.trim() : '';
+  if (!displayName || displayName.length > 100) {
+    throw new HttpsError('invalid-argument', 'Enter a name between 1 and 100 characters.');
+  }
+  if (phoneNumber.length > 40 || (phoneNumber && !/^[+0-9().\-\s]+$/.test(phoneNumber))) {
+    throw new HttpsError('invalid-argument', 'Enter a valid phone number with up to 40 characters.');
+  }
+
+  const auth = getAuth(centralApp);
+  const user = await auth.getUser(uid);
+  await auth.updateUser(uid, { displayName });
+  const ref = await ensureAccount(uid, request.auth.token);
+  await ref.set({
+    displayName,
+    phoneNumber,
+    email: user.email || '',
+    emailVerified: user.emailVerified === true,
+    photoURL: user.photoURL || '',
+    updatedAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
+  return { displayName, phoneNumber };
 });
 
 exports.beginBakayiseCredentialMigration = onCall({ cors: allowedOrigins }, async (request) => {
@@ -720,6 +751,101 @@ exports.beginProductSignIn = onCall({ cors: allowedOrigins }, async (request) =>
   callback.searchParams.set('code', code);
   callback.searchParams.set('state', state);
   return { redirectUrl: callback.toString() };
+});
+
+exports.resolveKonnectorWorkspaceMember = onCall({ cors: allowedOrigins }, async (request) => {
+  const actorUid = assertSignedIn(request, { requireVerifiedEmail: true });
+  const actorEmail = String(request.auth.token.email || '').trim().toLowerCase();
+  if (!KONNECTOR_WORKSPACE_ADMIN_EMAILS.has(actorEmail)) {
+    throw new HttpsError('permission-denied', 'Only an authorized Konnector platform administrator can resolve workspace members.');
+  }
+
+  const identifier = parseWorkspaceMemberIdentifier(request.data?.identifier);
+  if (!identifier) throw new HttpsError('invalid-argument', 'Enter a valid Central account email or Firebase UID.');
+  await getIntegration(KONNECTOR_PRODUCT_ID);
+
+  let target;
+  try {
+    target = identifier.kind === 'email'
+      ? await getAuth(centralApp).getUserByEmail(identifier.value)
+      : await getAuth(centralApp).getUser(identifier.value);
+  } catch (error) {
+    if (error?.code === 'auth/user-not-found') {
+      throw new HttpsError('not-found', 'No Bakayise Central account matches that email or UID.');
+    }
+    console.error('Central workspace member lookup failed.', { actorUid, errorCode: safeAuthErrorCode(error) });
+    throw new HttpsError('unavailable', 'Bakayise Central could not verify that account. Try again.');
+  }
+  if (target.disabled || target.emailVerified !== true || !target.email) {
+    throw new HttpsError('failed-precondition', 'The Bakayise Central account must be enabled and have a verified email before it can be added.');
+  }
+
+  const accountSnapshot = await accountRef(target.uid).get();
+  const linkedAccounts = await db.collection('productAccountLinks')
+    .where('centralUid', '==', target.uid)
+    .get();
+  const linkedProductUids = linkedAccounts.docs
+    .filter((document) => document.data()?.productId === KONNECTOR_PRODUCT_ID)
+    .map((document) => document.data()?.productUid);
+  const account = accountSnapshot.data() || {};
+  const productUid = resolveKonnectorProductUid(
+    target.uid,
+    account.productUids?.[KONNECTOR_PRODUCT_ID],
+    linkedProductUids,
+  );
+  if (!productUid) {
+    throw new HttpsError('failed-precondition', 'This Central account has conflicting Konnector identity links. No workspace access was changed.');
+  }
+
+  const productLinkRef = db.collection('productAccountLinks').doc(`${KONNECTOR_PRODUCT_ID}_${productUid}`);
+  const productLinkSnapshot = await productLinkRef.get();
+  if (productLinkSnapshot.exists && productLinkSnapshot.data()?.centralUid !== target.uid) {
+    throw new HttpsError('already-exists', 'This Konnector identity is linked to a different Bakayise Central account. No workspace access was changed.');
+  }
+
+  await db.runTransaction(async (transaction) => {
+    const [currentAccountSnapshot, currentLinkSnapshot] = await Promise.all([
+      transaction.get(accountRef(target.uid)),
+      transaction.get(productLinkRef),
+    ]);
+    const currentAccount = currentAccountSnapshot.data() || {};
+    const currentProductUid = currentAccount.productUids?.[KONNECTOR_PRODUCT_ID];
+    if (currentProductUid && currentProductUid !== productUid) {
+      throw new HttpsError('failed-precondition', 'This Central account has a different Konnector identity mapping. No workspace access was changed.');
+    }
+    if (currentLinkSnapshot.exists && currentLinkSnapshot.data()?.centralUid !== target.uid) {
+      throw new HttpsError('already-exists', 'This Konnector identity is linked to a different Bakayise Central account. No workspace access was changed.');
+    }
+
+    const timestamp = FieldValue.serverTimestamp();
+    transaction.set(accountRef(target.uid), {
+      displayName: target.displayName || currentAccount.displayName || '',
+      email: target.email.trim().toLowerCase(),
+      emailVerified: true,
+      photoURL: target.photoURL || currentAccount.photoURL || '',
+      productUids: { ...(currentAccount.productUids || {}), [KONNECTOR_PRODUCT_ID]: productUid },
+      enabledProducts: FieldValue.arrayUnion(KONNECTOR_PRODUCT_ID),
+      updatedAt: timestamp,
+      ...(currentAccountSnapshot.exists ? {} : { createdAt: timestamp }),
+    }, { merge: true });
+    transaction.set(productLinkRef, {
+      centralUid: target.uid,
+      productId: KONNECTOR_PRODUCT_ID,
+      productUid,
+      state: 'active',
+      updatedAt: timestamp,
+      ...(currentLinkSnapshot.exists ? {} : { createdAt: timestamp }),
+    }, { merge: true });
+  });
+
+  return {
+    centralUid: target.uid,
+    productUid,
+    email: target.email.trim().toLowerCase(),
+    displayName: String(target.displayName || target.email).slice(0, 120),
+    emailVerified: true,
+    identitySource: 'bakayise-central',
+  };
 });
 
 exports.linkAuthenticatedProductAccount = onCall({ cors: allowedOrigins }, async (request) => {

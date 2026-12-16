@@ -7,7 +7,7 @@
   },
   "scripts": {
     "lint": "node --check index.js",
-    "test": "node --test productSessionClaims.test.js productSessionVerification.test.js productIdentityEligibility.test.js"
+    "test": "node --test productSessionClaims.test.js productSessionVerification.test.js productIdentityEligibility.test.js productWorkspaceMembership.test.js"
   },
   "dependencies": {
     "firebase-admin": "^13.6.0",
