@@ -219,8 +219,8 @@ export const AccountPage: FC = () => {
 
   const beginGoogleSignIn = () => runAction('google', async () => {
     const googleIdentity = await client!.signInWithGoogle();
-    // Mobile Google sign-in uses a full-page redirect. Its result is consumed
-    // during initialization; popup sign-in can update the page immediately.
+    // The popup returns the verified identity to this page on both mobile and
+    // desktop, avoiding the cross-domain redirect result handoff on mobile.
     if (googleIdentity) {
       setIdentity(googleIdentity);
       setStatus('signed-in');

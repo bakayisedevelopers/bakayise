@@ -12,7 +12,6 @@ import {
   signInWithCustomToken,
   signInWithEmailAndPassword,
   signInWithPopup,
-  signInWithRedirect,
   signOut,
   updatePassword,
   updateProfile,
@@ -46,10 +45,6 @@ function getConfiguredApp() {
   };
   return getApps().find((candidate) => candidate.name === ACCOUNT_APP_NAME)
     ?? initializeApp(accountConfig, ACCOUNT_APP_NAME);
-}
-
-function preferGoogleRedirect() {
-  return typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 }
 
 export interface BakayiseAccountIdentity {
@@ -103,10 +98,6 @@ export async function initializeBakayiseAccountClient() {
     signInWithGoogle: async () => {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
-      if (preferGoogleRedirect()) {
-        await signInWithRedirect(auth, provider);
-        return null;
-      }
       const credential = await signInWithPopup(auth, provider);
       await credential.user.getIdToken(true);
       return toIdentity(credential.user);
