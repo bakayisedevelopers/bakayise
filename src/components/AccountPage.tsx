@@ -17,6 +17,26 @@ const PRODUCT_LABELS: Record<string, string> = {
 };
 
 const CREDENTIAL_MIGRATION_SESSION_KEY = 'bakayise-credential-migration';
+const ACCOUNT_RETURN_ORIGINS = new Set([
+  'https://konnector.bakayise.com',
+  'https://admin.konnector.bakayise.com',
+  'https://bakayise-konnector.web.app',
+  'https://bakayise-konnector.firebaseapp.com',
+  'https://bakayise-konnector-admin.web.app',
+  'https://bakayise-konnector-admin.firebaseapp.com',
+]);
+
+function readSafeAccountReturnUrl(raw: string): string {
+  if (!raw || raw.length > 2048) return '';
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' || !ACCOUNT_RETURN_ORIGINS.has(url.origin) || url.username || url.password) return '';
+    if (url.pathname.startsWith('/auth/bakayise/')) return '';
+    return url.toString();
+  } catch {
+    return '';
+  }
+}
 
 const fieldClass = 'mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-3 text-sm text-[#0F1B24] shadow-sm focus:border-[#008B99] focus:outline-none focus:ring-2 focus:ring-[#008B99]/20';
 const primaryButtonClass = 'inline-flex w-full justify-center items-center gap-2 rounded-lg bg-[#0F1B24] px-5 py-3 text-sm font-semibold text-white hover:bg-[#084C61] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] focus-visible:ring-offset-2';
@@ -49,6 +69,7 @@ export const AccountPage: FC = () => {
   const editProfileIntent = readQuery('edit') === 'profile' || (typeof window !== 'undefined' && window.location.pathname === '/account/profile');
   const returnState = readQuery('state');
   const returnOrigin = readQuery('origin');
+  const accountReturnUrl = readSafeAccountReturnUrl(readQuery('returnTo'));
   const migrationFlow = readQuery('migration') === '1';
   const activeIntent = mode === 'sign-up' ? 'signup' : 'signin';
   const requestedProductName = PRODUCT_LABELS[requestedProductId] || '';
@@ -249,7 +270,10 @@ export const AccountPage: FC = () => {
     try {
       const updated = await client.updateAccountProfile(profileName, profilePhone);
       if (updated) setIdentity(updated);
-      setNotice('Your Bakayise profile has been updated. Connected products will use these details.');
+      setNotice(accountReturnUrl
+        ? 'Your Bakayise profile has been updated. Returning to Konnector…'
+        : 'Your Bakayise profile has been updated. Connected products will use these details.');
+      if (accountReturnUrl) window.setTimeout(() => window.location.assign(accountReturnUrl), 700);
     } catch (error) {
       const { getBakayiseAuthErrorMessage } = await import('../lib/bakayiseAuth');
       setErrorMessage(getBakayiseAuthErrorMessage(error));
