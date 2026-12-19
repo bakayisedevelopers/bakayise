@@ -3,7 +3,7 @@ import { Check, LoaderCircle, UserRound } from 'lucide-react';
 import type { BakayiseAccountIdentity } from '../lib/bakayiseAuth';
 
 type AccountClient = Awaited<ReturnType<typeof import('../lib/bakayiseAuth').initializeBakayiseAccountClient>>;
-type PageStatus = 'loading' | 'signed-out' | 'signed-in' | 'unavailable';
+type PageStatus = 'loading' | 'signed-out' | 'signed-in' | 'choose-account' | 'unavailable';
 type FormMode = 'sign-in' | 'sign-up' | 'reset';
 type CredentialMigration = { code: string; state: string; uid: string; createdAt: number };
 
@@ -51,6 +51,9 @@ export const AccountPage: FC = () => {
   const [status, setStatus] = useState<PageStatus>('loading');
   const [identity, setIdentity] = useState<BakayiseAccountIdentity | null>(null);
   const [client, setClient] = useState<AccountClient | null>(null);
+  const [accountSessions, setAccountSessions] = useState<Array<{ sessionId: string; identity: BakayiseAccountIdentity }>>([]);
+  const [showAccountChooser, setShowAccountChooser] = useState(false);
+  const [addingAccount, setAddingAccount] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [notice, setNotice] = useState('');
   const [pendingAction, setPendingAction] = useState('');
@@ -93,17 +96,17 @@ export const AccountPage: FC = () => {
 
   useEffect(() => {
     let disposed = false;
-    let unsubscribe: (() => void) | undefined;
 
     void import('../lib/bakayiseAuth').then(async (authModule) => {
-      const accountClient = await authModule.initializeBakayiseAccountClient();
+      const primaryClient = await authModule.initializeBakayiseAccountClient('primary');
       if (disposed) return;
-      setClient(accountClient);
+      let accountClient = primaryClient;
+      let knownSessions = await authModule.listBakayiseAccountSessions();
+      if (disposed) return;
       try {
-        const redirectIdentity = await accountClient.consumeRedirectResult();
+        const redirectIdentity = await primaryClient.consumeRedirectResult();
         if (redirectIdentity) {
-          setIdentity(redirectIdentity);
-          setStatus('signed-in');
+          knownSessions = await authModule.listBakayiseAccountSessions();
         }
       } catch (error) {
         if (!disposed) setErrorMessage(authModule.getBakayiseAuthErrorMessage(error));
@@ -121,10 +124,16 @@ export const AccountPage: FC = () => {
           if (!disposed) setErrorMessage(`This password setup link is incomplete. Return to ${requestedProductName || 'your product'} and start again.`);
         } else {
           try {
+            // A legacy account migration must never replace another Central
+            // session already saved in this browser. Complete it in its own
+            // Firebase Auth persistence slot.
+            const migrationSessionId = authModule.createBakayiseAccountSessionId();
+            accountClient = await authModule.initializeBakayiseAccountClient(migrationSessionId);
             const migratedIdentity = await accountClient.exchangeCredentialMigration(migrationCode, migrationState);
             if (!migratedIdentity) throw new Error(`The account identity could not be verified. Start again from ${requestedProductName || 'your product'}.`);
             const pendingMigration = { code: migrationCode, state: migrationState, uid: migratedIdentity.uid, createdAt: Date.now() };
             sessionStorage.setItem(CREDENTIAL_MIGRATION_SESSION_KEY, JSON.stringify(pendingMigration));
+            knownSessions = await authModule.listBakayiseAccountSessions();
             if (!disposed) setCredentialMigration(pendingMigration);
           } catch (error) {
             sessionStorage.removeItem(CREDENTIAL_MIGRATION_SESSION_KEY);
@@ -134,10 +143,10 @@ export const AccountPage: FC = () => {
       } else {
         try {
           const storedMigration = JSON.parse(sessionStorage.getItem(CREDENTIAL_MIGRATION_SESSION_KEY) || 'null') as CredentialMigration | null;
-          const signedInIdentity = await accountClient.waitForCurrentIdentity();
           const age = Date.now() - Number(storedMigration?.createdAt || 0);
-          if (storedMigration && signedInIdentity?.uid === storedMigration.uid
-            && Number.isFinite(age) && age >= 0 && age <= 15 * 60 * 1000) {
+          const migrationSession = storedMigration && knownSessions.find((session) => session.identity.uid === storedMigration.uid);
+          if (storedMigration && migrationSession && Number.isFinite(age) && age >= 0 && age <= 15 * 60 * 1000) {
+            accountClient = await authModule.initializeBakayiseAccountClient(migrationSession.sessionId);
             if (!disposed) setCredentialMigration(storedMigration);
           } else if (storedMigration) {
             sessionStorage.removeItem(CREDENTIAL_MIGRATION_SESSION_KEY);
@@ -147,22 +156,22 @@ export const AccountPage: FC = () => {
         }
       }
       if (disposed) return;
-      unsubscribe = accountClient.observe((nextIdentity) => {
-        if (disposed) return;
-        setIdentity(nextIdentity);
-        setStatus(nextIdentity ? 'signed-in' : 'signed-out');
-        if (nextIdentity && requestedProductId && !nextIdentity.emailVerified) {
-          void accountClient.refresh().then((refreshedIdentity) => {
-            if (disposed || !refreshedIdentity) return;
-            setIdentity(refreshedIdentity);
-            setStatus('signed-in');
-          }).catch(() => {});
-        }
-      }, (error) => {
-        if (disposed) return;
-        setErrorMessage(authModule.getBakayiseAuthErrorMessage(error));
-        setStatus('signed-out');
-      });
+      setAccountSessions(knownSessions);
+      const forceMigrationAccount = Boolean(migrationCode || sessionStorage.getItem(CREDENTIAL_MIGRATION_SESSION_KEY));
+      const showChooser = !forceMigrationAccount && knownSessions.length > 0
+        && (knownSessions.length > 1 || (readQuery('intent') === 'signup' && Boolean(requestedProductId)));
+      if (showChooser) {
+        setShowAccountChooser(true);
+        setIdentity(null);
+        setStatus('choose-account');
+      } else if (knownSessions.length === 1 && !forceMigrationAccount) {
+        accountClient = await authModule.initializeBakayiseAccountClient(knownSessions[0].sessionId);
+        setShowAccountChooser(false);
+      } else if (!knownSessions.length && !forceMigrationAccount) {
+        accountClient = primaryClient;
+      }
+      setClient(showChooser ? null : accountClient);
+      if (accountClient.sessionId !== 'primary' && !forceMigrationAccount) setAddingAccount(true);
     }).catch(() => {
       if (disposed) return;
       setStatus('unavailable');
@@ -171,9 +180,39 @@ export const AccountPage: FC = () => {
 
     return () => {
       disposed = true;
-      unsubscribe?.();
     };
   }, []);
+
+  useEffect(() => {
+    if (!client) return;
+    let disposed = false;
+    const unsubscribe = client.observe((nextIdentity) => {
+      if (disposed) return;
+      setIdentity(nextIdentity);
+      if (nextIdentity) {
+        setStatus('signed-in');
+        setShowAccountChooser(false);
+        setAddingAccount(false);
+        void import('../lib/bakayiseAuth').then(({ listBakayiseAccountSessions }) => listBakayiseAccountSessions())
+          .then((sessions) => { if (!disposed) setAccountSessions(sessions); }).catch(() => {});
+        if (requestedProductId && !nextIdentity.emailVerified) {
+          void client.refresh().then((refreshedIdentity) => {
+            if (disposed || !refreshedIdentity) return;
+            setIdentity(refreshedIdentity);
+            setStatus('signed-in');
+          }).catch(() => {});
+        }
+      } else if (!showAccountChooser) {
+        setStatus('signed-out');
+      }
+    }, async (error) => {
+      if (disposed) return;
+      const { getBakayiseAuthErrorMessage } = await import('../lib/bakayiseAuth');
+      setErrorMessage(getBakayiseAuthErrorMessage(error));
+      setStatus('signed-out');
+    });
+    return () => { disposed = true; unsubscribe(); };
+  }, [client, requestedProductId, showAccountChooser]);
 
   useEffect(() => {
     if (status !== 'signed-in' || !identity || !client || !requestedProductId || autoRedirected.current) return;
@@ -208,6 +247,42 @@ export const AccountPage: FC = () => {
     } finally {
       setPendingAction('');
     }
+  };
+
+  const selectAccount = (sessionId: string) => runAction('select-account', async () => {
+    const authModule = await import('../lib/bakayiseAuth');
+    const selectedClient = await authModule.initializeBakayiseAccountClient(sessionId);
+    const selectedIdentity = await selectedClient.waitForCurrentIdentity();
+    if (!selectedIdentity) throw new Error('That Bakayise account is no longer signed in on this device.');
+    setClient(selectedClient);
+    setIdentity(selectedIdentity);
+    setShowAccountChooser(false);
+    setAddingAccount(false);
+    setStatus('signed-in');
+  });
+
+  const addAccount = (nextMode: 'sign-in' | 'sign-up') => runAction('add-account', async () => {
+    const authModule = await import('../lib/bakayiseAuth');
+    const sessionId = authModule.createBakayiseAccountSessionId();
+    const newClient = await authModule.initializeBakayiseAccountClient(sessionId);
+    setIdentity(null);
+    setClient(newClient);
+    setShowAccountChooser(false);
+    setAddingAccount(true);
+    setMode(nextMode);
+    setStatus('signed-out');
+    setErrorMessage('');
+    setNotice('');
+  });
+
+  const returnToAccountChooser = () => {
+    setErrorMessage('');
+    setNotice('');
+    setIdentity(null);
+    setClient(null);
+    setAddingAccount(false);
+    setShowAccountChooser(true);
+    setStatus('choose-account');
   };
 
   const submitEmailForm = async (event: FormEvent<HTMLFormElement>) => {
@@ -292,12 +367,28 @@ export const AccountPage: FC = () => {
     }
   });
   const signOut = () => runAction('sign-out', async () => {
-    await client?.signOut();
+    const activeClient = client;
+    if (!activeClient) return;
+    await activeClient.signOut();
+    const authModule = await import('../lib/bakayiseAuth');
+    authModule.forgetBakayiseAccountSession(activeClient.sessionId);
+    const remainingSessions = await authModule.listBakayiseAccountSessions();
+    setAccountSessions(remainingSessions);
     setIdentity(null);
     setMode('sign-in');
+    setAddingAccount(false);
+    if (remainingSessions.length) {
+      setClient(null);
+      setShowAccountChooser(true);
+      setStatus('choose-account');
+    } else {
+      setShowAccountChooser(false);
+      setStatus('signed-out');
+    }
   });
 
   const title = credentialMigration ? 'Set your Bakayise password'
+    : status === 'choose-account' ? 'Choose a Bakayise account'
     : status === 'signed-in' && !requestedProductId ? (editProfileIntent ? 'Edit your Bakayise profile' : 'Your Bakayise profile')
     : mode === 'sign-in'
       ? migrationFlow && requestedProductName ? `Connect your ${requestedProductName} account`
@@ -313,7 +404,9 @@ export const AccountPage: FC = () => {
         <div className="mb-7 text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#007A87]">Bakayise account</p>
           <h1 id="account-title" className="mt-2 font-display text-2xl font-bold tracking-tight">{title}</h1>
-          {status === 'signed-in' && !requestedProductId
+          {status === 'choose-account'
+            ? <p className="mt-3 text-sm leading-6 text-slate-600">Choose an account already signed in on this device, or add another account. Each account stays separate.</p>
+            : status === 'signed-in' && !requestedProductId
             ? <p className="mt-3 text-sm leading-6 text-slate-600">Your name and phone number are shared with connected Bakayise products. Your sign-in email stays managed by your authentication provider.</p>
             : credentialMigration
             ? <p className="mt-3 text-sm leading-6 text-slate-600">Finish connecting your existing {requestedProductName || 'product'} account to your Bakayise account.</p>
@@ -341,6 +434,27 @@ export const AccountPage: FC = () => {
             </button>
             <p className="text-center text-xs leading-5 text-slate-500">Your existing {requestedProductName || 'product'} profile and access stay in place. This step does not delete your previous product sign-in.</p>
           </form>
+        ) : status === 'choose-account' ? (
+          <div className="space-y-3">
+            {accountSessions.map((session) => (
+              <button key={session.sessionId} type="button" onClick={() => void selectAccount(session.sessionId)} disabled={pendingAction !== ''} className={`${secondaryButtonClass} justify-start text-left`}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{session.identity.displayName || session.identity.email}</span>
+                  <span className="mt-0.5 block truncate text-xs font-normal text-slate-500">{session.identity.email || 'Bakayise account'}{session.identity.emailVerified ? ' · verified' : ' · verification needed'}</span>
+                </span>
+                {pendingAction === 'select-account' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <span aria-hidden="true">›</span>}
+              </button>
+            ))}
+            <div className="border-t border-slate-200 pt-4">
+              <p className="mb-3 text-center text-xs text-slate-500">Add another account to this device</p>
+              <div className="space-y-3">
+                <button type="button" onClick={() => void addAccount(readQuery('intent') === 'signup' ? 'sign-up' : 'sign-in')} disabled={pendingAction !== ''} className={primaryButtonClass}>
+                  {readQuery('intent') === 'signup' ? 'Create another account' : 'Sign in to another account'}
+                </button>
+                {readQuery('intent') !== 'signup' && <button type="button" onClick={() => void addAccount('sign-up')} disabled={pendingAction !== ''} className={secondaryButtonClass}>Create another account</button>}
+              </div>
+            </div>
+          </div>
         ) : status === 'signed-in' ? (
           <div className="space-y-5">
             <p className="text-center text-sm text-slate-700">Signed in as <strong className="break-all">{identity?.email || identity?.displayName}</strong></p>
@@ -378,12 +492,17 @@ export const AccountPage: FC = () => {
                 {pendingAction === 'refresh-verification' ? 'Checking…' : 'I verified my email'}
               </button>
             </>}
+            {!requestedProductId && !credentialMigration && <div className="space-y-3">
+              <button type="button" onClick={() => void addAccount('sign-in')} disabled={pendingAction !== ''} className={secondaryButtonClass}>Add another account</button>
+              {accountSessions.length > 1 && <button type="button" onClick={returnToAccountChooser} disabled={pendingAction !== ''} className={secondaryButtonClass}>Switch account</button>}
+            </div>}
             <button type="button" onClick={() => void signOut()} disabled={pendingAction !== ''} className={secondaryButtonClass}>
-              {pendingAction === 'sign-out' ? 'Signing out…' : 'Sign out'}
+              {pendingAction === 'sign-out' ? 'Signing out…' : 'Sign out of this account'}
             </button>
           </div>
         ) : (
           <>
+            {addingAccount && accountSessions.length > 0 && <button type="button" onClick={returnToAccountChooser} disabled={pendingAction !== ''} className="mb-4 w-full text-center text-sm font-medium text-[#007A87] underline underline-offset-2">Back to saved accounts</button>}
             {mode !== 'reset' && (
               <>
                 <button type="button" onClick={() => void beginGoogleSignIn()} disabled={!client || pendingAction !== '' || status === 'loading'} className={secondaryButtonClass}>

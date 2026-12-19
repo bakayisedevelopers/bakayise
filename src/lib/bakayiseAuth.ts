@@ -32,9 +32,65 @@ const firebaseConfig: FirebaseOptions = {
 };
 
 const ACCOUNT_APP_NAME = 'bakayise-account-hub';
+const ACCOUNT_SESSION_PREFIX = 'bakayise-account-session-';
+const ACCOUNT_SESSIONS_STORAGE_KEY = 'bakayise-account-sessions-v1';
 const functionsRegion = import.meta.env.VITE_FIREBASE_FUNCTIONS_REGION?.trim() || 'us-central1';
 
-function getConfiguredApp() {
+function normalizeSessionId(sessionId: string | undefined): string {
+  if (!sessionId || sessionId === 'primary') return 'primary';
+  if (!/^[A-Za-z0-9_-]{12,80}$/.test(sessionId)) throw new Error('This Bakayise account session is invalid.');
+  return sessionId;
+}
+
+function accountAppName(sessionId: string): string {
+  return sessionId === 'primary' ? ACCOUNT_APP_NAME : `${ACCOUNT_SESSION_PREFIX}${sessionId}`;
+}
+
+function readRegisteredSessionIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const value = JSON.parse(window.localStorage.getItem(ACCOUNT_SESSIONS_STORAGE_KEY) || '[]');
+    if (!Array.isArray(value)) return [];
+    return [...new Set(value.filter((item): item is string => typeof item === 'string' && /^[A-Za-z0-9_-]{12,80}$/.test(item)))].slice(0, 20);
+  } catch {
+    return [];
+  }
+}
+
+function writeRegisteredSessionIds(sessionIds: string[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ACCOUNT_SESSIONS_STORAGE_KEY, JSON.stringify([...new Set(sessionIds)]));
+  } catch {
+    // Firebase Auth owns the credentials. This small index only helps the UI
+    // find saved sessions and must not prevent sign-in when storage is blocked.
+  }
+}
+
+function rememberSessionId(sessionId: string): void {
+  if (sessionId === 'primary') return;
+  const sessionIds = readRegisteredSessionIds();
+  if (!sessionIds.includes(sessionId) && sessionIds.length >= 20) return;
+  writeRegisteredSessionIds([...sessionIds, sessionId]);
+}
+
+export interface BakayiseAccountSession {
+  sessionId: string;
+  identity: BakayiseAccountIdentity;
+}
+
+export function createBakayiseAccountSessionId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
+}
+
+export function forgetBakayiseAccountSession(sessionId: string): void {
+  const normalized = normalizeSessionId(sessionId);
+  if (normalized === 'primary') return;
+  writeRegisteredSessionIds(readRegisteredSessionIds().filter((candidate) => candidate !== normalized));
+}
+
+function getConfiguredApp(sessionId: string) {
   const required = [firebaseConfig.apiKey, firebaseConfig.authDomain, firebaseConfig.projectId, firebaseConfig.appId];
   if (required.some((value) => typeof value !== 'string' || !value.trim())) {
     throw new Error('Shared account access is not configured on this website yet.');
@@ -44,8 +100,9 @@ function getConfiguredApp() {
     ...firebaseConfig,
     authDomain: resolveAccountAuthDomain(firebaseConfig.projectId || '', firebaseConfig.authDomain || ''),
   };
-  return getApps().find((candidate) => candidate.name === ACCOUNT_APP_NAME)
-    ?? initializeApp(accountConfig, ACCOUNT_APP_NAME);
+  const appName = accountAppName(sessionId);
+  return getApps().find((candidate) => candidate.name === appName)
+    ?? initializeApp(accountConfig, appName);
 }
 
 export interface BakayiseAccountIdentity {
@@ -69,8 +126,9 @@ function toIdentity(user: User | null): BakayiseAccountIdentity | null {
   };
 }
 
-export async function initializeBakayiseAccountClient() {
-  const app = getConfiguredApp();
+export async function initializeBakayiseAccountClient(requestedSessionId?: string) {
+  const sessionId = normalizeSessionId(requestedSessionId);
+  const app = getConfiguredApp(sessionId);
   const auth = getAuth(app);
   await setPersistence(auth, browserLocalPersistence);
   const functions = getFunctions(app, functionsRegion);
@@ -81,27 +139,35 @@ export async function initializeBakayiseAccountClient() {
   const updateAccountProfile = httpsCallable<{ displayName: string; phoneNumber: string }, { displayName: string; phoneNumber: string }>(functions, 'updateBakayiseAccountProfile');
 
   return {
+    sessionId,
     consumeRedirectResult: async () => {
       const redirectResult = await getRedirectResult(auth);
       await auth.authStateReady();
       return toIdentity(redirectResult?.user || auth.currentUser);
     },
     observe: (onNext: (identity: BakayiseAccountIdentity | null) => void, onError: (error: unknown) => void) =>
-      onAuthStateChanged(auth, (user) => onNext(toIdentity(user)), onError),
+      onAuthStateChanged(auth, (user) => {
+        const identity = toIdentity(user);
+        if (identity) rememberSessionId(sessionId);
+        onNext(identity);
+      }, onError),
     signInWithEmail: async (email: string, password: string) => {
-      await signInWithEmailAndPassword(auth, email.trim(), password);
+      const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+      if (credential.user) rememberSessionId(sessionId);
     },
     createWithEmail: async (displayName: string, email: string, password: string) => {
       const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
       const name = displayName.trim();
       if (name) await updateProfile(credential.user, { displayName: name });
       await sendEmailVerification(credential.user, { url: window.location.href });
+      rememberSessionId(sessionId);
     },
     signInWithGoogle: async () => {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       const credential = await signInWithPopup(auth, provider);
       await credential.user.getIdToken(true);
+      rememberSessionId(sessionId);
       return toIdentity(credential.user);
     },
     sendPasswordReset: async (email: string) => {
@@ -142,6 +208,7 @@ export async function initializeBakayiseAccountClient() {
         await signOut(auth);
         throw new Error('The password migration link returned a different Bakayise account. Start again from Examifying.');
       }
+      rememberSessionId(sessionId);
       return toIdentity(credential.user);
     },
     completeCredentialMigration: async (code: string, newPassword: string) => {
@@ -173,6 +240,25 @@ export async function initializeBakayiseAccountClient() {
       return { ...updatedIdentity, phoneNumber: result.data.phoneNumber };
     },
   };
+}
+
+/**
+ * Enumerate the accounts registered on this browser and verify each entry
+ * against Firebase Auth's own persisted currentUser before showing it.
+ * Stored session metadata never acts as authentication evidence.
+ */
+export async function listBakayiseAccountSessions(): Promise<BakayiseAccountSession[]> {
+  const sessionIds = ['primary', ...readRegisteredSessionIds()];
+  const sessions = await Promise.all(sessionIds.map(async (sessionId) => {
+    try {
+      const client = await initializeBakayiseAccountClient(sessionId);
+      const identity = await client.waitForCurrentIdentity();
+      return identity ? { sessionId, identity } : null;
+    } catch {
+      return null;
+    }
+  }));
+  return sessions.filter((session): session is BakayiseAccountSession => Boolean(session));
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
