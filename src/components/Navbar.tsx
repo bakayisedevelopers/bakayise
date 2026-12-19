@@ -1,12 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Blocks,
-  BookOpenCheck,
   ChevronDown,
-  HandHeart,
-  House,
   LogOut,
-  PlugZap,
   Settings2,
   UserRound,
   UserRoundPen,
@@ -27,11 +23,11 @@ export const Navbar: React.FC = () => {
   const launcherRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
-  const productIcons: Record<string, React.ComponentType<{ className?: string }>> = {
-    'bakayise-assistant': House,
-    'bakayise-examifying': BookOpenCheck,
-    'bakayise-konnector': PlugZap,
-    'bakayise-uncedo': HandHeart,
+  const productLogos: Record<string, string> = {
+    'bakayise-assistant': BAKAYISE_LOGO_SRC,
+    'bakayise-examifying': '/assets/products/examifying.png',
+    'bakayise-konnector': '/assets/products/konnector.svg',
+    'bakayise-uncedo': '/assets/products/uncedo.png',
   };
 
   useEffect(() => {
@@ -157,8 +153,8 @@ export const Navbar: React.FC = () => {
         </nav>
 
         {/* Bakayise product launcher and account access */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div className="relative" ref={launcherRef}>
+        <div className="relative flex items-center gap-2 sm:gap-3 shrink-0" ref={launcherRef}>
+          <div>
             <button
               type="button"
               onClick={() => {
@@ -173,7 +169,7 @@ export const Navbar: React.FC = () => {
             >
               <Blocks className="h-5 w-5" aria-hidden="true" />
             </button>
-            {productLauncherOpen && <div id="bakayise-product-launcher" className="absolute right-0 top-full z-50 mt-3 w-[min(25rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#D6E8E6] bg-white p-3 shadow-[0_18px_55px_rgba(15,27,36,0.18)]" role="menu" aria-label="Bakayise products">
+            {productLauncherOpen && <div id="bakayise-product-launcher" className="absolute right-0 top-full z-50 mt-3 w-[min(25rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-[#D6E8E6] bg-white p-3 shadow-[0_18px_55px_rgba(15,27,36,0.18)]" role="menu" aria-label="Bakayise products">
               <div className="flex items-center justify-between gap-3 px-2 pb-3">
                 <div>
                   <p className="text-sm font-semibold text-[#0F1B24]">Bakayise products</p>
@@ -181,18 +177,18 @@ export const Navbar: React.FC = () => {
                 </div>
                 <span className="rounded-full bg-[#E8F5F3] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#00636c]">Bakayise</span>
               </div>
-              <div className="grid max-h-[min(62vh,28rem)] grid-cols-3 gap-1 overflow-y-auto rounded-xl bg-[#F7FAFA] p-2">
+              <div className="grid max-h-[min(62vh,28rem)] grid-cols-2 gap-1 overflow-y-auto rounded-xl bg-[#F7FAFA] p-2 sm:grid-cols-3">
                 {BAKAYISE_PRODUCTS.map((product) => {
-                  const ProductIcon = productIcons[product.id] || Blocks;
+                  const productLogo = productLogos[product.id] || BAKAYISE_LOGO_SRC;
                   return <a
                     key={product.id}
                     href={`https://${product.website}`}
                     role="menuitem"
                     aria-label={`Open ${product.name}`}
-                    className="group flex min-h-[116px] min-w-0 flex-col items-center justify-start rounded-xl px-2 py-3 text-center transition hover:bg-white hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]"
+                    className="group flex min-h-[124px] min-w-0 flex-col items-center justify-start rounded-xl px-2 py-3 text-center transition hover:bg-white hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]"
                   >
-                    <span className="mb-2 grid h-12 w-12 place-items-center rounded-2xl transition-transform group-hover:-translate-y-0.5" style={{ color: product.accentHex, backgroundColor: `${product.accentHex}18` }}>
-                      <ProductIcon className="h-6 w-6" aria-hidden="true" />
+                    <span className="mb-2 grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-sm transition-transform group-hover:-translate-y-0.5">
+                      <img src={productLogo} alt={`${product.name} logo`} className="h-full w-full object-contain" />
                     </span>
                     <span className="max-w-full truncate text-xs font-semibold text-[#0F1B24]">{product.name}</span>
                     <span className="mt-1 line-clamp-2 text-[10px] leading-4 text-slate-500">{product.tagline}</span>
