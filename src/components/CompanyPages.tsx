@@ -105,37 +105,6 @@ export const KonnectorPageView: React.FC = () => (
   </PageFrame>
 );
 
-const LegalPage: React.FC<{ title: string; updated: string; children: React.ReactNode }> = ({ title, updated, children }) => (
-  <PageFrame>
-    <PageIntro eyebrow="Bakayise policies" title={title}>Last updated: {updated}</PageIntro>
-    <article className="max-w-[840px] mx-auto px-6 lg:px-8 py-12 lg:py-16 space-y-7 text-slate-600 leading-relaxed [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-[#0F1B24] [&_h2]:mb-2">
-      {children}
-      <p>Bakayise is a trading name operated by {BUSINESS_DETAILS.legalOperator} in South Africa. It is not a registered company. For business enquiries, contact the operator using the email address or phone number on the Contact page.</p>
-    </article>
-  </PageFrame>
-);
-
-export const PrivacyPage: React.FC = () => (
-  <LegalPage title="Privacy policy" updated="13 December 2026">
-    <section><h2>Information handled through this website</h2><p>The public portfolio pages do not require an account or ask visitors to submit personal information. If you create or use a Bakayise shared account, Firebase Authentication processes your email address and password when you choose email/password, or basic identity details returned by Google when you choose Google. It also creates a Firebase user identifier and maintains the sign-in session. The site does not display or store your password. Google and Firebase process information under their own service terms and privacy information. Website hosting may process technical request details such as IP address, browser details, and requested pages to deliver and protect the site.</p></section>
-    <section><h2>Bakayise account and product access</h2><p>The Bakayise Firebase project stores shared account details such as your Firebase user identifier, display name, email address, email verification status, enabled products, and connected product account identifiers. Short-lived account handoff codes are stored as hashes and expire after a few minutes. When an existing product account has a verified email address, the product sends a refreshed Firebase ID token to Bakayise so the account can be connected automatically to a shared account with the same verified email. Product passwords and Google credentials are not sent to Bakayise. If no shared account exists yet, a private pending connection is held until a shared account with that verified email is created. Conflicting product account connections are not merged automatically.</p><p>When you continue to a connected product, that product receives a Firebase sign-in for its own project. The product retains its own profile, roles, permissions, and service data under its own privacy policy. A shared account does not automatically create profiles in every product or grant product-specific roles.</p></section>
-    <section><h2>Website technologies</h2><p>The website does not currently use an analytics service or advertising pixels. The account page uses browser storage required by Firebase Authentication to maintain the sign-in session. The site loads typefaces from Google Fonts, which may cause your browser to connect to Google’s servers. Google’s own privacy information governs data collected through that request.</p></section>
-    <section><h2>Contacting the operator</h2><p>You may contact Jabu Msiza by email or telephone using the details on the Contact page. Information you choose to provide by email or during a call is used to respond to your enquiry and related follow-up. The website itself does not collect contact form or call information.</p></section>
-    <section><h2>Product websites</h2><p>Each product runs its own website and may have separate data practices and policies. Review the privacy information on the relevant product website before using its services.</p></section>
-  </LegalPage>
-);
-
-export const TermsPage: React.FC = () => (
-  <LegalPage title="Terms of service" updated="13 December 2026">
-    <section><h2>Using this website</h2><p>This website provides general information about Bakayise and its product portfolio. You may browse the content for lawful purposes. Do not misuse the website, interfere with its operation, or attempt to access it without authorization.</p></section>
-    <section><h2>Bakayise account</h2><p>The Bakayise account page supports email/password and Google authentication. Use an account you control and keep its credentials secure. For migration, a product may automatically connect an existing account after it verifies that account’s Firebase ID token and verified email address. When no shared account exists yet, the verified product identity can be held privately until a shared account is created for that email. A conflicting account identifier is not merged automatically. Product account identifiers remain intact and product records are not moved.</p><p>Using a shared account does not create profiles in every product, grant a product-specific role, or guarantee eligibility. Each product applies its own access, role, and service terms. Notify the operator if you believe your account has been used without permission.</p></section>
-    <section><h2>Product services</h2><p>Each listed product is an independent digital service with its own features, availability, and terms. Information on this website is a portfolio overview. Product-specific terms apply when you use an individual product.</p></section>
-    <section><h2>Third-party services</h2><p>Product integrations may depend on third-party services, APIs, permissions, and policies. Their availability and terms are controlled by those providers. No approval, certification, or partnership is represented unless expressly stated and verifiable.</p></section>
-    <section><h2>Website information</h2><p>We aim to keep portfolio information current. Product features and availability may change. To report an error or raise a business enquiry, use the contact details on the Contact page.</p></section>
-    <section><h2>Applicable terms</h2><p>These terms apply to the Bakayise parent website. They do not replace the separate terms of any listed product.</p></section>
-  </LegalPage>
-);
-
 export const PortfolioPage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <PageFrame>
     <PageIntro eyebrow="Product portfolio" title="Independent products and platforms">

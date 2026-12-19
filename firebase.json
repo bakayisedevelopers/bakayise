@@ -49,6 +49,14 @@
         "destination": "/terms/index.html"
       },
       {
+        "source": "/cookies",
+        "destination": "/cookies/index.html"
+      },
+      {
+        "source": "/data-deletion",
+        "destination": "/data-deletion/index.html"
+      },
+      {
         "source": "/account/profile",
         "destination": "/account/index.html"
       },

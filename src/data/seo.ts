@@ -38,13 +38,23 @@ export const PAGE_METADATA: Record<string, PageMetadata> = {
   },
   '/privacy': {
     title: 'Privacy Policy | Bakayise',
-    description: 'Privacy information for the Bakayise corporate website.',
+    description: 'How Bakayise Central and the Bakayise website collect, use, protect, and retain personal information under POPIA.',
     path: '/privacy',
   },
   '/terms': {
-    title: 'Terms of Service | Bakayise',
-    description: 'Terms that apply to the Bakayise corporate website.',
+    title: 'Terms of Use | Bakayise',
+    description: 'Terms for using the Bakayise website and shared account service.',
     path: '/terms',
+  },
+  '/cookies': {
+    title: 'Cookie and Browser Storage Notice | Bakayise',
+    description: 'How Bakayise uses essential browser storage for account sign-in and account switching.',
+    path: '/cookies',
+  },
+  '/data-deletion': {
+    title: 'Privacy Requests and Data Deletion | Bakayise',
+    description: 'Instructions for requesting access, correction, or deletion of personal information held by Bakayise.',
+    path: '/data-deletion',
   },
   '/account': {
     title: 'Bakayise Account | Sign in and manage product access',

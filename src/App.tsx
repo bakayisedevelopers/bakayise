@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { AccountPage } from './components/AccountPage';
 import { Footer } from './components/Footer';
-import { AboutPage, ContactPage, KonnectorPageView, PortfolioPage, PortfolioProducts, PrivacyPage, TermsPage } from './components/CompanyPages';
+import { AboutPage, ContactPage, KonnectorPageView, PortfolioPage, PortfolioProducts } from './components/CompanyPages';
+import { CookieNoticePage, DataRightsPage, PrivacyPage, TermsPage } from './components/LegalPages';
 import { GroupStructure } from './components/GroupStructure';
 import { Hero } from './components/Hero';
 import { Navbar } from './components/Navbar';
@@ -70,6 +71,8 @@ export default function App({ routePath }: AppProps) {
   if (path === '/products') return <PortfolioPage><PortfolioProducts /></PortfolioPage>;
   if (path === '/privacy') return <PrivacyPage />;
   if (path === '/terms') return <TermsPage />;
+  if (path === '/cookies') return <CookieNoticePage />;
+  if (path === '/data-deletion') return <DataRightsPage />;
 
   const handleSelectProduct = (product: BakayiseProduct, initialTab: 'profile' | 'website' = 'profile') => {
     setSelectedProduct(product);

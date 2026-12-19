@@ -27,7 +27,7 @@ export const Navbar: React.FC = () => {
     'bakayise-assistant': BAKAYISE_LOGO_SRC,
     'bakayise-examifying': '/assets/products/examifying.png',
     'bakayise-konnector': '/assets/products/konnector.svg',
-    'bakayise-uncedo': '/assets/products/uncedo.png',
+    'bakayise-uncedo': '/assets/products/uncedo.jpg',
   };
 
   useEffect(() => {
@@ -187,7 +187,7 @@ export const Navbar: React.FC = () => {
                     aria-label={`Open ${product.name}`}
                     className="group flex min-h-[124px] min-w-0 flex-col items-center justify-start rounded-xl px-2 py-3 text-center transition hover:bg-white hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]"
                   >
-                    <span className="mb-2 grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-sm transition-transform group-hover:-translate-y-0.5">
+                    <span className={`mb-2 grid h-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-sm transition-transform group-hover:-translate-y-0.5 ${product.id === 'bakayise-uncedo' ? 'w-16' : 'w-12'}`}>
                       <img src={productLogo} alt={`${product.name} logo`} className="h-full w-full object-contain" />
                     </span>
                     <span className="max-w-full truncate text-xs font-semibold text-[#0F1B24]">{product.name}</span>
