@@ -34,6 +34,7 @@ const firebaseConfig: FirebaseOptions = {
 const ACCOUNT_APP_NAME = 'bakayise-account-hub';
 const ACCOUNT_SESSION_PREFIX = 'bakayise-account-session-';
 const ACCOUNT_SESSIONS_STORAGE_KEY = 'bakayise-account-sessions-v1';
+const ACTIVE_ACCOUNT_SESSION_KEY = 'bakayise-active-account-session-v1';
 const functionsRegion = import.meta.env.VITE_FIREBASE_FUNCTIONS_REGION?.trim() || 'us-central1';
 
 function normalizeSessionId(sessionId: string | undefined): string {
@@ -67,7 +68,19 @@ function writeRegisteredSessionIds(sessionIds: string[]): void {
   }
 }
 
+export function getActiveBakayiseAccountSessionId(): string {
+  if (typeof window === 'undefined') return 'primary';
+  try { return normalizeSessionId(window.localStorage.getItem(ACTIVE_ACCOUNT_SESSION_KEY) || 'primary'); } catch { return 'primary'; }
+}
+
+export function setActiveBakayiseAccountSessionId(sessionId: string): void {
+  const normalized = normalizeSessionId(sessionId);
+  if (typeof window === 'undefined') return;
+  try { window.localStorage.setItem(ACTIVE_ACCOUNT_SESSION_KEY, normalized); } catch { /* Auth remains functional if storage is restricted. */ }
+}
+
 function rememberSessionId(sessionId: string): void {
+  setActiveBakayiseAccountSessionId(sessionId);
   if (sessionId === 'primary') return;
   const sessionIds = readRegisteredSessionIds();
   if (!sessionIds.includes(sessionId) && sessionIds.length >= 20) return;

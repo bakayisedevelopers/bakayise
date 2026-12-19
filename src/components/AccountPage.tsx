@@ -74,6 +74,7 @@ export const AccountPage: FC = () => {
   const returnOrigin = readQuery('origin');
   const accountReturnUrl = readSafeAccountReturnUrl(readQuery('returnTo'));
   const migrationFlow = readQuery('migration') === '1';
+  const forceAccountChooser = readQuery('switchAccount') === '1' || readQuery('chooseAccount') === '1';
   const activeIntent = mode === 'sign-up' ? 'signup' : 'signin';
   const requestedProductName = PRODUCT_LABELS[requestedProductId] || '';
 
@@ -159,13 +160,14 @@ export const AccountPage: FC = () => {
       setAccountSessions(knownSessions);
       const forceMigrationAccount = Boolean(migrationCode || sessionStorage.getItem(CREDENTIAL_MIGRATION_SESSION_KEY));
       const showChooser = !forceMigrationAccount && knownSessions.length > 0
-        && (knownSessions.length > 1 || (readQuery('intent') === 'signup' && Boolean(requestedProductId)));
+        && (forceAccountChooser || knownSessions.length > 1 || (readQuery('intent') === 'signup' && Boolean(requestedProductId)));
       if (showChooser) {
         setShowAccountChooser(true);
         setIdentity(null);
         setStatus('choose-account');
       } else if (knownSessions.length === 1 && !forceMigrationAccount) {
         accountClient = await authModule.initializeBakayiseAccountClient(knownSessions[0].sessionId);
+        authModule.setActiveBakayiseAccountSessionId(knownSessions[0].sessionId);
         setShowAccountChooser(false);
       } else if (!knownSessions.length && !forceMigrationAccount) {
         accountClient = primaryClient;
@@ -254,6 +256,7 @@ export const AccountPage: FC = () => {
     const selectedClient = await authModule.initializeBakayiseAccountClient(sessionId);
     const selectedIdentity = await selectedClient.waitForCurrentIdentity();
     if (!selectedIdentity) throw new Error('That Bakayise account is no longer signed in on this device.');
+    authModule.setActiveBakayiseAccountSessionId(sessionId);
     setClient(selectedClient);
     setIdentity(selectedIdentity);
     setShowAccountChooser(false);

@@ -1,11 +1,75 @@
 import React, { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { ChevronDown, LogOut, Menu, UserRound, X } from 'lucide-react';
+import type { BakayiseAccountIdentity } from '../lib/bakayiseAuth';
 
 export const BAKAYISE_LOGO_SRC =
   '/assets/aistudio/file_00000000631082119af3d6cecc4952d5_64c60b6c.png';
 
 export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [activeAccount, setActiveAccount] = useState<BakayiseAccountIdentity | null>(null);
+  const [activeSessionId, setActiveSessionId] = useState('primary');
+  const [accountSessions, setAccountSessions] = useState<Array<{ sessionId: string; identity: BakayiseAccountIdentity }>>([]);
+
+  React.useEffect(() => {
+    let disposed = false;
+    let unsubscribe: (() => void) | undefined;
+    void import('../lib/bakayiseAuth').then(async (authModule) => {
+      const sessions = await authModule.listBakayiseAccountSessions();
+      if (disposed) return;
+      setAccountSessions(sessions);
+      const savedSessionId = authModule.getActiveBakayiseAccountSessionId();
+      const selected = sessions.find((session) => session.sessionId === savedSessionId) || sessions[0];
+      if (!selected) return;
+      authModule.setActiveBakayiseAccountSessionId(selected.sessionId);
+      setActiveSessionId(selected.sessionId);
+      setActiveAccount(selected.identity);
+      const client = await authModule.initializeBakayiseAccountClient(selected.sessionId);
+      if (disposed) return;
+      unsubscribe = client.observe((identity) => {
+        if (disposed) return;
+        setActiveAccount(identity);
+        if (!identity) setAccountSessions((current) => current.filter((session) => session.sessionId !== selected.sessionId));
+      }, () => {});
+    }).catch(() => {});
+    return () => { disposed = true; unsubscribe?.(); };
+  }, []);
+
+  const selectAccountSession = (sessionId: string) => {
+    void import('../lib/bakayiseAuth').then(async (authModule) => {
+      const client = await authModule.initializeBakayiseAccountClient(sessionId);
+      const identity = await client.waitForCurrentIdentity();
+      if (!identity) {
+        setAccountSessions((current) => current.filter((session) => session.sessionId !== sessionId));
+        return;
+      }
+      authModule.setActiveBakayiseAccountSessionId(sessionId);
+      setActiveSessionId(sessionId);
+      setActiveAccount(identity);
+      setAccountMenuOpen(false);
+    }).catch(() => {});
+  };
+
+  const signOutActiveAccount = () => {
+    void import('../lib/bakayiseAuth').then(async (authModule) => {
+      const client = await authModule.initializeBakayiseAccountClient(activeSessionId);
+      await client.signOut();
+      authModule.forgetBakayiseAccountSession(activeSessionId);
+      const sessions = await authModule.listBakayiseAccountSessions();
+      setAccountSessions(sessions);
+      const next = sessions[0];
+      if (next) {
+        authModule.setActiveBakayiseAccountSessionId(next.sessionId);
+        setActiveSessionId(next.sessionId);
+        setActiveAccount(next.identity);
+      } else {
+        setActiveAccount(null);
+        window.location.assign('/account');
+      }
+      setAccountMenuOpen(false);
+    }).catch(() => {});
+  };
 
   const navLinks = [
     { label: 'Products', href: '/products' },
@@ -55,12 +119,21 @@ export const Navbar: React.FC = () => {
 
         {/* Account access and the existing partner inquiry action */}
         <div className="flex items-center gap-3 shrink-0">
-          <a
-            href="/account"
-            className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white bg-[#0F1B24] hover:bg-[#084C61] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] focus-visible:ring-offset-2"
-          >
-            Bakayise account
-          </a>
+          {activeAccount ? (
+            <div className="relative">
+              <button type="button" onClick={() => setAccountMenuOpen((open) => !open)} aria-expanded={accountMenuOpen} aria-label="Open Bakayise account menu" className="inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 border-[#008B99]/30 bg-[#e6f5f3] text-sm font-bold text-[#00636c] transition hover:border-[#008B99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]">
+                {activeAccount.photoURL ? <img src={activeAccount.photoURL} alt="" className="h-full w-full object-cover" /> : activeAccount.displayName.slice(0, 1).toUpperCase() || <UserRound className="h-4 w-4" />}
+              </button>
+              <button type="button" onClick={() => setAccountMenuOpen((open) => !open)} className="ml-1 hidden items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 sm:inline-flex" aria-label="Toggle account menu"><ChevronDown className="h-4 w-4" /></button>
+              {accountMenuOpen && <div className="absolute right-0 top-full z-50 mt-3 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl" role="menu">
+                <div className="border-b border-slate-100 px-3 pb-3"><p className="truncate text-sm font-semibold text-slate-900">{activeAccount.displayName}</p><p className="truncate text-xs text-slate-500">{activeAccount.email}</p><p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[#007A87]">Bakayise account</p></div>
+                {accountSessions.length > 1 && <div className="space-y-1 py-2">{accountSessions.map((session) => <button key={session.sessionId} type="button" role="menuitem" onClick={() => selectAccountSession(session.sessionId)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-slate-50 ${session.sessionId === activeSessionId ? 'bg-slate-50' : ''}`}>
+                  <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-[#e6f5f3] text-xs font-bold text-[#00636c]">{session.identity.photoURL ? <img src={session.identity.photoURL} alt="" className="h-full w-full object-cover" /> : session.identity.displayName.slice(0, 1).toUpperCase()}</span><span className="min-w-0"><span className="block truncate text-xs font-semibold text-slate-800">{session.identity.displayName}{session.sessionId === 'primary' ? ' · Primary' : ''}</span><span className="block truncate text-[11px] text-slate-500">{session.identity.email}</span></span>
+                </button>)}</div>}
+                <div className="space-y-1 border-t border-slate-100 pt-2"><a href="/account" role="menuitem" className="block rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Manage account and add another</a><button type="button" onClick={signOutActiveAccount} role="menuitem" className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50"><LogOut className="h-3.5 w-3.5" />Sign out of this account</button></div>
+              </div>}
+            </div>
+          ) : <a href="/account" className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white bg-[#0F1B24] hover:bg-[#084C61] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] focus-visible:ring-offset-2">Bakayise account</a>}
 
           <a
             href="/contact"
