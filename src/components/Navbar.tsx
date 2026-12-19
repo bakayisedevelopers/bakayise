@@ -3,16 +3,13 @@ import {
   Blocks,
   BookOpenCheck,
   ChevronDown,
-  CircleHelp,
   HandHeart,
   House,
   LogOut,
-  Menu,
   PlugZap,
   Settings2,
   UserRound,
   UserRoundPen,
-  X,
 } from 'lucide-react';
 import type { BakayiseAccountIdentity } from '../lib/bakayiseAuth';
 import { BAKAYISE_PRODUCTS } from '../data/products';
@@ -21,9 +18,9 @@ export const BAKAYISE_LOGO_SRC =
   '/assets/aistudio/file_00000000631082119af3d6cecc4952d5_64c60b6c.png';
 
 export const Navbar: React.FC = () => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [productLauncherOpen, setProductLauncherOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [accountsExpanded, setAccountsExpanded] = useState(false);
   const [activeAccount, setActiveAccount] = useState<BakayiseAccountIdentity | null>(null);
   const [activeSessionId, setActiveSessionId] = useState('primary');
   const [accountSessions, setAccountSessions] = useState<Array<{ sessionId: string; identity: BakayiseAccountIdentity }>>([]);
@@ -124,10 +121,6 @@ export const Navbar: React.FC = () => {
     { label: 'Contact', href: '/contact' },
   ];
 
-  const handleLinkClick = () => {
-    setMobileMenuOpen(false);
-  };
-
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200/80">
       <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 md:gap-8">
@@ -163,7 +156,7 @@ export const Navbar: React.FC = () => {
           ))}
         </nav>
 
-        {/* Account access and the existing partner inquiry action */}
+        {/* Bakayise product launcher and account access */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <div className="relative" ref={launcherRef}>
             <button
@@ -225,9 +218,8 @@ export const Navbar: React.FC = () => {
                 className="relative inline-flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 border-[#008B99] bg-[#E8F5F3] text-sm font-bold text-[#00636c] shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] focus-visible:ring-offset-2"
               >
                 {activeAccount.photoURL ? <img src={activeAccount.photoURL} alt="" className="h-full w-full object-cover" /> : activeAccount.displayName.slice(0, 1).toUpperCase() || <UserRound className="h-4 w-4" />}
-                <span className="absolute bottom-0 right-0 grid h-4 w-4 place-items-center rounded-full border border-white bg-white text-[#00636c] shadow-sm"><ChevronDown className="h-3 w-3" /></span>
               </button>
-              {accountMenuOpen && <div id="bakayise-account-menu" className="absolute right-0 top-full z-50 mt-3 w-[min(23rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#D6E8E6] bg-white p-3 shadow-[0_18px_55px_rgba(15,27,36,0.18)]" role="menu" aria-label="Bakayise account">
+              {accountMenuOpen && <div id="bakayise-account-menu" className="absolute right-0 top-full z-50 mt-3 max-h-[min(85vh,46rem)] w-[min(23rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-[#D6E8E6] bg-white p-3 shadow-[0_18px_55px_rgba(15,27,36,0.18)]" role="menu" aria-label="Bakayise account">
                 <div className="rounded-xl bg-[#F3FAF9] p-4">
                   <div className="flex items-center gap-3">
                     <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-[#008B99] bg-white text-lg font-bold text-[#00636c] shadow-sm">
@@ -238,11 +230,14 @@ export const Navbar: React.FC = () => {
                       <span className="mt-0.5 block truncate text-xs text-slate-600">{activeAccount.email}</span>
                       <span className="mt-1.5 inline-flex rounded-full border border-[#B9DAD6] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#00636c]">{activeSessionId === 'primary' ? 'Primary account' : 'Bakayise account'}</span>
                     </span>
+                    {accountSessions.length > 1 && <button type="button" onClick={() => setAccountsExpanded((expanded) => !expanded)} aria-label={accountsExpanded ? 'Collapse saved accounts' : 'Expand saved accounts'} aria-expanded={accountsExpanded} aria-controls="bakayise-saved-account-list" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#D6E8E6] bg-white text-[#00636c] transition hover:bg-[#E8F5F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]">
+                      <ChevronDown className={`h-4 w-4 transition-transform ${accountsExpanded ? 'rotate-180' : ''}`} />
+                    </button>}
                   </div>
                   <a href="/account" role="menuitem" className="mt-4 flex w-full items-center justify-center rounded-full border border-[#B9DAD6] bg-white px-4 py-2.5 text-xs font-semibold text-[#00636c] transition hover:bg-[#E8F5F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]">Manage your Bakayise account</a>
                 </div>
 
-                {accountSessions.length > 1 && <div className="border-b border-slate-100 py-3">
+                {accountSessions.length > 1 && accountsExpanded && <div id="bakayise-saved-account-list" className="border-b border-slate-100 py-3">
                   <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Switch account</p>
                   <div className="max-h-52 space-y-1 overflow-y-auto">
                     {accountSessions.map((session) => <button key={session.sessionId} type="button" role="menuitem" onClick={() => selectAccountSession(session.sessionId)} className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${session.sessionId === activeSessionId ? 'bg-[#E8F5F3]' : 'hover:bg-slate-50'}`}>
@@ -257,7 +252,12 @@ export const Navbar: React.FC = () => {
                 <div className="space-y-1 py-2">
                   <a href="/account/profile" role="menuitem" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-[#F3FAF9]"><UserRoundPen className="h-4 w-4 text-[#007A87]" />Edit profile</a>
                   <a href="/account" role="menuitem" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-[#F3FAF9]"><Settings2 className="h-4 w-4 text-[#007A87]" />Account and sign-in settings</a>
-                  <a href="/contact" role="menuitem" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-[#F3FAF9]"><CircleHelp className="h-4 w-4 text-[#007A87]" />Help and support</a>
+                </div>
+
+                <div className="border-t border-slate-100 py-2">
+                  <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Explore Bakayise</p>
+                  {navLinks.map((link) => <a key={link.href} href={link.href} role="menuitem" className="block rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-[#F3FAF9]">{link.label}</a>)}
+                  <a href="/contact" role="menuitem" className="mt-1 block rounded-xl border border-[#D6E8E6] px-3 py-2.5 text-xs font-semibold text-[#00636c] transition hover:bg-[#F3FAF9]">Partner inquiry</a>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
@@ -266,58 +266,9 @@ export const Navbar: React.FC = () => {
                 </div>
               </div>}
             </div>
-          ) : <a href="/account" className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white bg-[#0F1B24] hover:bg-[#084C61] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] focus-visible:ring-offset-2">Bakayise account</a>}
-
-          <a
-            href="/contact"
-            className="hidden lg:inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-[#0F1B24] border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] focus-visible:ring-offset-2"
-          >
-            Partner inquiry
-          </a>
-
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-expanded={mobileMenuOpen}
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]"
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+          ) : <a href="/account" aria-label="Open Bakayise account sign-in" className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#008B99] bg-[#E8F5F3] text-[#00636c] shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99] focus-visible:ring-offset-2"><UserRound className="h-5 w-5" /></a>}
         </div>
       </div>
-
-      {/* Mobile Navigation Drawer */}
-      {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 bg-white px-6 py-4 space-y-3">
-          <nav aria-label="Mobile navigation" className="flex flex-col space-y-2">
-            {navLinks.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={handleLinkClick}
-                className="py-2 text-sm font-medium text-slate-700 hover:text-[#0F1B24] border-b border-slate-100 last:border-b-0"
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
-          <a
-            href="/account"
-            onClick={handleLinkClick}
-            className="block w-full text-center px-4 py-2.5 text-sm font-medium text-white bg-[#0F1B24] hover:bg-[#084C61] rounded-lg transition-colors"
-          >
-            Bakayise account
-          </a>
-          <a
-            href="/contact"
-            onClick={handleLinkClick}
-            className="block w-full text-center px-4 py-2.5 text-sm font-medium text-[#0F1B24] border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
-          >
-            Partner inquiry
-          </a>
-        </div>
-      )}
     </header>
   );
 };
