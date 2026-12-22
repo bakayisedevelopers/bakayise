@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AccountPage } from './components/AccountPage';
 import { Footer } from './components/Footer';
 import { AboutPage, ContactPage, KonnectorPageView, PortfolioPage, PortfolioProducts } from './components/CompanyPages';
-import { CookieNoticePage, DataRightsPage, PrivacyPage, TermsPage } from './components/LegalPages';
+import { CookieNoticePage, DataRightsPage, PrivacyPage, RefundPolicyPage, TermsPage } from './components/LegalPages';
 import { Navbar } from './components/Navbar';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { ProductDirectory } from './components/ProductDirectory';
@@ -49,6 +49,7 @@ export default function App({ routePath }: AppProps) {
   if (path === '/products') return <PortfolioPage><PortfolioProducts /></PortfolioPage>;
   if (path === '/privacy') return <PrivacyPage />;
   if (path === '/terms') return <TermsPage />;
+  if (path === '/refunds') return <RefundPolicyPage />;
   if (path === '/cookies') return <CookieNoticePage />;
   if (path === '/data-deletion') return <DataRightsPage />;
 

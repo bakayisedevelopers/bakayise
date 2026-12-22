@@ -46,6 +46,11 @@ export const PAGE_METADATA: Record<string, PageMetadata> = {
     description: 'Terms for using the Bakayise website and shared account service.',
     path: '/terms',
   },
+  '/refunds': {
+    title: 'Payments, Cancellation and Refunds | Bakayise',
+    description: 'Read Bakayise Plus pricing, recurring payment, cancellation, and refund terms for guided search.',
+    path: '/refunds',
+  },
   '/cookies': {
     title: 'Cookie and Browser Storage Notice | Bakayise',
     description: 'How Bakayise uses essential browser storage for account sign-in and account switching.',

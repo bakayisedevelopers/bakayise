@@ -6,7 +6,7 @@ const root = process.cwd();
 const dist = path.join(root, 'dist');
 const rendererPath = path.join(root, '.ssr', 'render-static.js');
 const { renderPage } = await import(pathToFileURL(rendererPath));
-const routes = ['/', '/about', '/products', '/products/konnector', '/contact', '/privacy', '/terms', '/cookies', '/data-deletion', '/account', '/chat', '/account/subscription', '/account/subscription/checkout'];
+const routes = ['/', '/about', '/products', '/products/konnector', '/contact', '/privacy', '/terms', '/refunds', '/cookies', '/data-deletion', '/account', '/chat', '/account/subscription', '/account/subscription/checkout'];
 const sourceHtml = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
 
 for (const route of routes) {

@@ -60,6 +60,23 @@ function requireUid(request) {
   return request.auth.uid;
 }
 
+async function assertCentralAccountNotDeleting(uid) {
+  const deletion = (await db.collection('bakayiseAccountDeletionRequests').doc(uid).get()).data() || {};
+  if (deletion.status === 'deleting') {
+    throw new HttpsError('failed-precondition', 'Central account deletion has started and Central access is closing.');
+  }
+}
+
+async function writeCentralAccountRecord(uid, ref, value) {
+  await db.runTransaction(async (transaction) => {
+    const deletionSnapshot = await transaction.get(db.collection('bakayiseAccountDeletionRequests').doc(uid));
+    if (deletionSnapshot.data()?.status === 'deleting') {
+      throw new HttpsError('failed-precondition', 'Central account deletion has started and Central access is closing.');
+    }
+    transaction.set(ref, value, { merge: true });
+  });
+}
+
 function accountRef(uid) {
   return db.collection('accounts').doc(uid);
 }
@@ -295,10 +312,14 @@ async function finishCheckoutForUser(uid, reference, transactionData) {
     }
     : null;
   await db.runTransaction(async (transaction) => {
-    const [paymentSnapshot, subscriptionSnapshot] = await Promise.all([
+    const [deletionSnapshot, paymentSnapshot, subscriptionSnapshot] = await Promise.all([
+      transaction.get(db.collection('bakayiseAccountDeletionRequests').doc(uid)),
       transaction.get(paymentRef),
       transaction.get(subscriptionRef),
     ]);
+    if (deletionSnapshot.data()?.status === 'deleting') {
+      throw new HttpsError('failed-precondition', 'Central account deletion has started and Central access is closing.');
+    }
     const existingPayment = paymentSnapshot.data() || {};
     if (existingPayment.status === 'success') return;
     transaction.set(paymentRef, {
@@ -334,6 +355,7 @@ async function finishCheckoutForUser(uid, reference, transactionData) {
 
 exports.getBakayiseAssistantDashboard = onCall({ region: REGION, cors: ALLOWED_ORIGINS, maxInstances: 10 }, async (request) => {
   const uid = requireUid(request);
+  await assertCentralAccountNotDeleting(uid);
   const [subscriptionSnapshot, threadsSnapshot, usageSnapshot, paymentsSnapshot] = await Promise.all([
     billingRef(uid).get(),
     threadCollection(uid).orderBy('updatedAt', 'desc').limit(30).get(),
@@ -370,6 +392,7 @@ exports.getBakayiseAssistantDashboard = onCall({ region: REGION, cors: ALLOWED_O
 
 exports.getBakayiseAssistantThread = onCall({ region: REGION, cors: ALLOWED_ORIGINS, maxInstances: 10 }, async (request) => {
   const uid = requireUid(request);
+  await assertCentralAccountNotDeleting(uid);
   const threadId = safeThreadId(request.data?.threadId);
   const ref = threadCollection(uid).doc(threadId);
   const snapshot = await ref.get();
@@ -482,6 +505,7 @@ exports.sendBakayiseAssistantMessage = onCall({
   memory: '512MiB',
 }, async (request) => {
   const uid = requireUid(request);
+  await assertCentralAccountNotDeleting(uid);
   const inputText = String(request.data?.message || '').trim();
   if (inputText.length > MAX_MESSAGE_LENGTH) throw new HttpsError('invalid-argument', 'Keep each message under 2,000 characters.');
   const attachment = sanitizeAttachment(request.data?.attachment);
@@ -501,10 +525,14 @@ exports.sendBakayiseAssistantMessage = onCall({
   let paid = false;
 
   await db.runTransaction(async (transaction) => {
-    const [subscriptionSnapshot, quotaSnapshot] = await Promise.all([
+    const [deletionSnapshot, subscriptionSnapshot, quotaSnapshot] = await Promise.all([
+      transaction.get(db.collection('bakayiseAccountDeletionRequests').doc(uid)),
       transaction.get(billingRef(uid)),
       transaction.get(usageRef(uid)),
     ]);
+    if (deletionSnapshot.data()?.status === 'deleting') {
+      throw new HttpsError('failed-precondition', 'Central account deletion has started and Central access is closing.');
+    }
     const subscription = subscriptionSnapshot.data() || {};
     paid = planIsPaid(subscription, now);
     if (isNewThread) {
@@ -568,7 +596,13 @@ exports.sendBakayiseAssistantMessage = onCall({
     const answer = await generateAssistantAnswer({ messages, attachment, matches, location });
     const assistantMessageRef = threadRef.collection('messages').doc();
     await db.runTransaction(async (transaction) => {
-      const threadSnapshot = await transaction.get(threadRef);
+      const [deletionSnapshot, threadSnapshot] = await Promise.all([
+        transaction.get(db.collection('bakayiseAccountDeletionRequests').doc(uid)),
+        transaction.get(threadRef),
+      ]);
+      if (deletionSnapshot.data()?.status === 'deleting') {
+        throw new HttpsError('failed-precondition', 'Central account deletion has started and Central access is closing.');
+      }
       if (!threadSnapshot.exists || threadSnapshot.data()?.processingRequestId !== requestId) {
         throw new HttpsError('aborted', 'This response was superseded. Refresh the search and try again.');
       }
@@ -632,17 +666,24 @@ exports.sendBakayiseAssistantMessage = onCall({
 
 exports.beginBakayisePlusCheckout = onCall({ region: REGION, cors: ALLOWED_ORIGINS, maxInstances: 10 }, async (request) => {
   const uid = requireUid(request);
+  await assertCentralAccountNotDeleting(uid);
   const email = String(request.auth?.token?.email || '').trim().toLowerCase();
   if (!email || !email.includes('@')) throw new HttpsError('failed-precondition', 'Add a valid email address to your Bakayise account before subscribing.');
   const reference = `BKYPLUS_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
   const paymentRef = paymentCollection(uid).doc(paymentDocId(reference));
-  await paymentRef.create({
-    reference,
-    type: 'subscription-start',
-    status: 'initialized',
-    amountMinor: MONTHLY_AMOUNT_MINOR,
-    currency: 'ZAR',
-    createdAt: Timestamp.now(),
+  await db.runTransaction(async (transaction) => {
+    const deletionSnapshot = await transaction.get(db.collection('bakayiseAccountDeletionRequests').doc(uid));
+    if (deletionSnapshot.data()?.status === 'deleting') {
+      throw new HttpsError('failed-precondition', 'Central account deletion has started and Central access is closing.');
+    }
+    transaction.create(paymentRef, {
+      reference,
+      type: 'subscription-start',
+      status: 'initialized',
+      amountMinor: MONTHLY_AMOUNT_MINOR,
+      currency: 'ZAR',
+      createdAt: Timestamp.now(),
+    });
   });
   try {
     const result = await paystackRequest('/transaction/initialize', {
@@ -657,10 +698,18 @@ exports.beginBakayisePlusCheckout = onCall({ region: REGION, cors: ALLOWED_ORIGI
         metadata: { uid, product: 'bakayise-plus', billing_interval: 'monthly' },
       },
     });
-    await paymentRef.set({ status: 'pending', updatedAt: Timestamp.now() }, { merge: true });
+    await db.runTransaction(async (transaction) => {
+      const deletionSnapshot = await transaction.get(db.collection('bakayiseAccountDeletionRequests').doc(uid));
+      if (deletionSnapshot.data()?.status === 'deleting') {
+        throw new HttpsError('failed-precondition', 'Central account deletion has started and Central access is closing.');
+      }
+      transaction.set(paymentRef, { status: 'pending', updatedAt: Timestamp.now() }, { merge: true });
+    });
     return { authorizationUrl: String(result.authorization_url || ''), reference };
   } catch (error) {
-    await paymentRef.set({ status: 'initialization-failed', updatedAt: Timestamp.now() }, { merge: true }).catch(() => {});
+    if (!(error instanceof HttpsError && error.message.includes('Central account deletion'))) {
+      await writeCentralAccountRecord(uid, paymentRef, { status: 'initialization-failed', updatedAt: Timestamp.now() }).catch(() => {});
+    }
     if (error instanceof HttpsError) throw error;
     throw new HttpsError('unavailable', 'Paystack could not start checkout. No subscription was created.');
   }
@@ -668,6 +717,7 @@ exports.beginBakayisePlusCheckout = onCall({ region: REGION, cors: ALLOWED_ORIGI
 
 exports.verifyBakayisePlusCheckout = onCall({ region: REGION, cors: ALLOWED_ORIGINS, maxInstances: 10 }, async (request) => {
   const uid = requireUid(request);
+  await assertCentralAccountNotDeleting(uid);
   const reference = String(request.data?.reference || '').trim();
   if (!/^[A-Za-z0-9_-]{8,100}$/.test(reference)) throw new HttpsError('invalid-argument', 'That payment reference is invalid.');
   const paymentRef = paymentCollection(uid).doc(paymentDocId(reference));
@@ -686,7 +736,7 @@ exports.verifyBakayisePlusCheckout = onCall({ region: REGION, cors: ALLOWED_ORIG
   if (String(transactionData?.status || '').toLowerCase() !== 'success'
     || Number(transactionData?.amount || 0) !== MONTHLY_AMOUNT_MINOR
     || String(transactionData?.currency || '').toUpperCase() !== 'ZAR') {
-    await paymentRef.set({ status: 'not-successful', updatedAt: Timestamp.now() }, { merge: true });
+    await writeCentralAccountRecord(uid, paymentRef, { status: 'not-successful', updatedAt: Timestamp.now() });
     throw new HttpsError('failed-precondition', 'Paystack has not confirmed the R20 subscription payment.');
   }
   await finishCheckoutForUser(uid, reference, transactionData);
@@ -696,11 +746,12 @@ exports.verifyBakayisePlusCheckout = onCall({ region: REGION, cors: ALLOWED_ORIG
 
 exports.cancelBakayisePlusSubscription = onCall({ region: REGION, cors: ALLOWED_ORIGINS, maxInstances: 10 }, async (request) => {
   const uid = requireUid(request);
+  await assertCentralAccountNotDeleting(uid);
   const ref = billingRef(uid);
   const snapshot = await ref.get();
   const subscription = snapshot.data() || {};
   if (!planIsPaid(subscription)) throw new HttpsError('failed-precondition', 'There is no active Bakayise Plus subscription to cancel.');
-  await ref.set({ cancelAtPeriodEnd: true, updatedAt: Timestamp.now() }, { merge: true });
+  await writeCentralAccountRecord(uid, ref, { cancelAtPeriodEnd: true, updatedAt: Timestamp.now() });
   return { subscription: publicSubscription({ ...subscription, cancelAtPeriodEnd: true }) };
 });
 

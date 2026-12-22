@@ -150,6 +150,9 @@ export async function initializeBakayiseAccountClient(requestedSessionId?: strin
   const exchangeCredentialMigration = httpsCallable<{ code: string; state: string }, { centralCustomToken: string; centralUid: string; email: string }>(functions, 'exchangeBakayiseCredentialMigration');
   const completeCredentialMigration = httpsCallable<{ code: string }, { callbackUrl: string }>(functions, 'completeBakayiseCredentialMigration');
   const updateAccountProfile = httpsCallable<{ displayName: string; phoneNumber: string }, { displayName: string; phoneNumber: string }>(functions, 'updateBakayiseAccountProfile');
+  const getAccountDeletionStatus = httpsCallable<Record<string, never>, { status: 'none' | 'scheduled' | 'deleting'; requestedAt: string | null; scheduledAt: string | null }>(functions, 'getBakayiseAccountDeletionStatus');
+  const requestAccountDeletion = httpsCallable<Record<string, never>, { status: 'scheduled'; requestedAt: string | null; scheduledAt: string | null }>(functions, 'requestBakayiseAccountDeletion');
+  const cancelAccountDeletion = httpsCallable<Record<string, never>, { status: 'none'; cancelled: boolean }>(functions, 'cancelBakayiseAccountDeletion');
 
   return {
     sessionId,
@@ -252,6 +255,18 @@ export async function initializeBakayiseAccountClient(requestedSessionId?: strin
       if (!updatedIdentity) throw new Error('Bakayise could not refresh the updated account profile.');
       return { ...updatedIdentity, phoneNumber: result.data.phoneNumber };
     },
+    getAccountDeletionStatus: async () => {
+      const result = await getAccountDeletionStatus({});
+      return result.data;
+    },
+    requestAccountDeletion: async () => {
+      const result = await requestAccountDeletion({});
+      return result.data;
+    },
+    cancelAccountDeletion: async () => {
+      const result = await cancelAccountDeletion({});
+      return result.data;
+    },
     callFunction: async <TResponse = unknown>(name: string, data?: unknown): Promise<TResponse> => {
       if (!/^[A-Za-z][A-Za-z0-9]{2,100}$/.test(name)) throw new Error('That Bakayise action is unavailable.');
       const callable = httpsCallable<unknown, TResponse>(functions, name);
@@ -313,6 +328,8 @@ export function getBakayiseAuthErrorMessage(error: unknown): string {
     : '';
   const message = error instanceof Error ? error.message : '';
   if (message.toLowerCase().includes('password migration')) return message;
+  if (message.includes('Sign in again to confirm your identity')) return 'For security, sign in to your Bakayise account again before requesting deletion.';
+  if (message.includes('Central account deletion has started')) return 'Central account deletion has already started and can no longer be cancelled. Contact Bakayise if you need help.';
   if (code === 'functions/failed-precondition' && message.includes('not connected to an existing account for this product')) {
     return 'This shared account is not connected to an existing product account yet. Sign in to that product with your existing account once; it will connect automatically. If you are new to this product, choose its account creation option.';
   }

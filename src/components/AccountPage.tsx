@@ -6,6 +6,7 @@ type AccountClient = Awaited<ReturnType<typeof import('../lib/bakayiseAuth').ini
 type PageStatus = 'loading' | 'signed-out' | 'signed-in' | 'choose-account' | 'unavailable';
 type FormMode = 'sign-in' | 'sign-up' | 'reset';
 type CredentialMigration = { code: string; state: string; uid: string; createdAt: number };
+type AccountDeletionStatus = { status: 'none' | 'scheduled' | 'deleting'; requestedAt: string | null; scheduledAt: string | null };
 
 const PRODUCT_LABELS: Record<string, string> = {
   'bakayise-assistant': 'Bakayise Assistant',
@@ -69,6 +70,9 @@ export const AccountPage: FC = () => {
   const [profilePhone, setProfilePhone] = useState('');
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
+  const [accountDeletion, setAccountDeletion] = useState<AccountDeletionStatus>({ status: 'none', requestedAt: null, scheduledAt: null });
+  const [accountDeletionLoading, setAccountDeletionLoading] = useState(false);
+  const [confirmAccountDeletion, setConfirmAccountDeletion] = useState(false);
   const autoRedirected = useRef(false);
   const requestedProductId = readQuery('product');
   const editProfileIntent = readQuery('edit') === 'profile' || (typeof window !== 'undefined' && window.location.pathname === '/account/profile');
@@ -93,6 +97,20 @@ export const AccountPage: FC = () => {
       if (!disposed) setProfileName(identity.displayName || '');
     }).finally(() => {
       if (!disposed) setProfileLoading(false);
+    });
+    return () => { disposed = true; };
+  }, [client, identity, requestedProductId, status]);
+
+  useEffect(() => {
+    if (status !== 'signed-in' || !identity || !client || requestedProductId) return;
+    let disposed = false;
+    setAccountDeletionLoading(true);
+    void client.getAccountDeletionStatus().then((deletion) => {
+      if (!disposed) setAccountDeletion(deletion);
+    }).catch(() => {
+      if (!disposed) setErrorMessage('We could not load your Central account deletion status. Please refresh this page.');
+    }).finally(() => {
+      if (!disposed) setAccountDeletionLoading(false);
     });
     return () => { disposed = true; };
   }, [client, identity, requestedProductId, status]);
@@ -402,6 +420,26 @@ export const AccountPage: FC = () => {
     }
   });
 
+  const requestCentralAccountDeletion = () => runAction('account-deletion', async () => {
+    if (!client) return;
+    const deletion = await client.requestAccountDeletion();
+    setAccountDeletion(deletion);
+    setConfirmAccountDeletion(false);
+    const scheduledLabel = deletion.scheduledAt
+      ? new Date(deletion.scheduledAt).toLocaleString('en-ZA', { dateStyle: 'long', timeStyle: 'short' })
+      : 'in 30 days';
+    setNotice(`Bakayise Central data is scheduled for deletion on ${scheduledLabel}. You can cancel this request before deletion begins.`);
+  });
+
+  const cancelCentralAccountDeletion = () => runAction('cancel-account-deletion', async () => {
+    if (!client) return;
+    const result = await client.cancelAccountDeletion();
+    setAccountDeletion({ status: result.status, requestedAt: null, scheduledAt: null });
+    setNotice(result.cancelled
+      ? 'Your Bakayise Central deletion request was cancelled. If your Plus plan has already ended, you can subscribe again from the subscription page.'
+      : 'There is no pending Bakayise Central deletion request to cancel.');
+  });
+
   const title = credentialMigration ? 'Set your Bakayise password'
     : status === 'choose-account' ? 'Choose a Bakayise account'
     : status === 'signed-in' && !requestedProductId ? (editProfileIntent ? 'Edit your Bakayise profile' : 'Your Bakayise profile')
@@ -511,6 +549,26 @@ export const AccountPage: FC = () => {
               <button type="button" onClick={() => void addAccount('sign-in')} disabled={pendingAction !== ''} className={secondaryButtonClass}>Add another account</button>
               {accountSessions.length > 1 && <button type="button" onClick={returnToAccountChooser} disabled={pendingAction !== ''} className={secondaryButtonClass}>Switch account</button>}
             </div>}
+            {!requestedProductId && !credentialMigration && <section className="space-y-3 rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-left">
+              <div>
+                <h2 className="text-sm font-semibold text-rose-950">Bakayise Central account data</h2>
+                <p className="mt-1.5 text-xs leading-5 text-rose-900/85">A deletion request removes your Central profile, saved searches and messages, Central billing records, and Central account links after 30 days. It does not delete your sign-in identity or account data stored by other products. Removing Central links may mean you need to reconnect a product later. An active Plus plan is set to stop renewing.</p>
+              </div>
+              {accountDeletionLoading ? <p role="status" className="flex items-center gap-2 text-xs text-slate-600"><LoaderCircle className="h-4 w-4 animate-spin" />Checking deletion status…</p>
+                : accountDeletion.status === 'scheduled' ? <div className="space-y-2">
+                  <p className="text-xs font-medium text-rose-950">Deletion scheduled for {accountDeletion.scheduledAt ? new Date(accountDeletion.scheduledAt).toLocaleString('en-ZA', { dateStyle: 'long', timeStyle: 'short' }) : 'in 30 days'}.</p>
+                  <button type="button" onClick={() => void cancelCentralAccountDeletion()} disabled={pendingAction !== ''} className={secondaryButtonClass}>
+                    {pendingAction === 'cancel-account-deletion' ? 'Cancelling…' : 'Cancel deletion request'}
+                  </button>
+                </div> : accountDeletion.status === 'deleting' ? <p role="status" className="text-xs font-medium text-rose-950">Central account deletion is in progress. It can no longer be cancelled; contact Bakayise if you need help.</p>
+                  : confirmAccountDeletion ? <div className="space-y-2 rounded-lg border border-rose-200 bg-white p-3">
+                    <p className="text-xs leading-5 text-slate-700">Confirm the 30-day deletion request. You can cancel it from this page before deletion starts.</p>
+                    <button type="button" onClick={() => void requestCentralAccountDeletion()} disabled={pendingAction !== ''} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-rose-700 px-4 py-3 text-sm font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-60">
+                      {pendingAction === 'account-deletion' ? <><LoaderCircle className="h-4 w-4 animate-spin" />Scheduling deletion…</> : 'Confirm Central data deletion'}
+                    </button>
+                    <button type="button" onClick={() => setConfirmAccountDeletion(false)} disabled={pendingAction !== ''} className={secondaryButtonClass}>Keep my Central account</button>
+                  </div> : <button type="button" onClick={() => setConfirmAccountDeletion(true)} disabled={pendingAction !== ''} className="inline-flex w-full items-center justify-center rounded-lg border border-rose-300 bg-white px-4 py-3 text-sm font-semibold text-rose-800 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60">Request Central data deletion</button>}
+            </section>}
             <button type="button" onClick={() => void signOut()} disabled={pendingAction !== ''} className={secondaryButtonClass}>
               {pendingAction === 'sign-out' ? 'Signing out…' : 'Sign out of this account'}
             </button>

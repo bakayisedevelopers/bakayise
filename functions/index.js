@@ -91,6 +91,8 @@ const CODE_LIFETIME_MS = 5 * 60 * 1000;
 const CREDENTIAL_MIGRATION_CODE_LIFETIME_MS = 15 * 60 * 1000;
 const CREDENTIAL_MIGRATION_PRODUCT_IDS = new Set(['bakayise-examifying', 'bakayise-konnector']);
 const RECENT_AUTH_SECONDS = 15 * 60;
+const ACCOUNT_DELETION_GRACE_PERIOD_MS = 30 * 24 * 60 * 60 * 1000;
+const ACCOUNT_DELETION_COLLECTION = 'bakayiseAccountDeletionRequests';
 const KONNECTOR_WORKSPACE_ADMIN_EMAILS = new Set([
   'developer.obie@gmail.com',
   'bakayise.developers@gmail.com',
@@ -181,6 +183,23 @@ async function createProductHandoffTokens(productId, integration, identity) {
 
 function accountRef(uid) {
   return db.collection('accounts').doc(uid);
+}
+
+function accountDeletionRequestRef(uid) {
+  return db.collection(ACCOUNT_DELETION_COLLECTION).doc(uid);
+}
+
+async function assertCentralAccountNotDeleting(uid) {
+  const deletion = (await accountDeletionRequestRef(uid).get()).data() || {};
+  if (deletion.status === 'deleting') {
+    throw new HttpsError('failed-precondition', 'Central account deletion has started and Central access is closing.');
+  }
+}
+
+function timestampToIso(value) {
+  if (!value || typeof value.toMillis !== 'function') return null;
+  const millis = value.toMillis();
+  return Number.isFinite(millis) ? new Date(millis).toISOString() : null;
 }
 
 function supersededProductAccountLinkRef(productId, productUid) {
@@ -338,6 +357,10 @@ async function connectProductIdentityToCentralAccount(productId, productIdentity
 async function ensureAccount(uid, token = {}) {
   const ref = accountRef(uid);
   await db.runTransaction(async (transaction) => {
+    const deletionSnapshot = await transaction.get(accountDeletionRequestRef(uid));
+    if (deletionSnapshot.data()?.status === 'deleting') {
+      throw new HttpsError('failed-precondition', 'Central account deletion has started and Central access is closing.');
+    }
     const snapshot = await transaction.get(ref);
     const profile = {
       displayName: typeof token.name === 'string' ? token.name : '',
@@ -370,8 +393,100 @@ exports.getAccountSummary = onCall({ cors: allowedOrigins }, async (request) => 
   };
 });
 
+exports.getBakayiseAccountDeletionStatus = onCall({ cors: allowedOrigins }, async (request) => {
+  const uid = assertSignedIn(request);
+  const snapshot = await accountDeletionRequestRef(uid).get();
+  const deletion = snapshot.data() || {};
+  if (deletion.status !== 'scheduled' && deletion.status !== 'deleting') {
+    return { status: 'none', requestedAt: null, scheduledAt: null };
+  }
+  return {
+    status: deletion.status,
+    requestedAt: timestampToIso(deletion.requestedAt),
+    scheduledAt: timestampToIso(deletion.scheduledAt),
+  };
+});
+
+exports.requestBakayiseAccountDeletion = onCall({ cors: allowedOrigins }, async (request) => {
+  const uid = assertSignedIn(request, { requireRecentAuth: true });
+  const deletionRef = accountDeletionRequestRef(uid);
+  const billingRef = accountRef(uid).collection('assistantBilling').doc('current');
+  let result;
+
+  await db.runTransaction(async (transaction) => {
+    const [deletionSnapshot, billingSnapshot] = await Promise.all([
+      transaction.get(deletionRef),
+      transaction.get(billingRef),
+    ]);
+    const existing = deletionSnapshot.data() || {};
+    if (existing.status === 'deleting') {
+      throw new HttpsError('failed-precondition', 'Central account deletion has started and can no longer be cancelled.');
+    }
+    if (existing.status === 'scheduled') {
+      result = {
+        status: 'scheduled',
+        requestedAt: timestampToIso(existing.requestedAt),
+        scheduledAt: timestampToIso(existing.scheduledAt),
+      };
+      return;
+    }
+
+    const now = Timestamp.now();
+    const scheduledAt = Timestamp.fromMillis(now.toMillis() + ACCOUNT_DELETION_GRACE_PERIOD_MS);
+    transaction.set(deletionRef, {
+      uid,
+      status: 'scheduled',
+      requestedAt: now,
+      scheduledAt,
+      updatedAt: now,
+    });
+    const billing = billingSnapshot.data() || {};
+    if (billingSnapshot.exists && billing.status === 'active' && billing.cancelAtPeriodEnd !== true) {
+      transaction.set(billingRef, { cancelAtPeriodEnd: true, updatedAt: now }, { merge: true });
+    }
+    result = {
+      status: 'scheduled',
+      requestedAt: now.toDate().toISOString(),
+      scheduledAt: scheduledAt.toDate().toISOString(),
+    };
+  });
+
+  return result;
+});
+
+exports.cancelBakayiseAccountDeletion = onCall({ cors: allowedOrigins }, async (request) => {
+  const uid = assertSignedIn(request);
+  const deletionRef = accountDeletionRequestRef(uid);
+  const billingRef = accountRef(uid).collection('assistantBilling').doc('current');
+  let cancelled = false;
+
+  await db.runTransaction(async (transaction) => {
+    const [deletionSnapshot, billingSnapshot] = await Promise.all([
+      transaction.get(deletionRef),
+      transaction.get(billingRef),
+    ]);
+    if (!deletionSnapshot.exists) return;
+    const deletion = deletionSnapshot.data() || {};
+    if (deletion.status === 'deleting') {
+      throw new HttpsError('failed-precondition', 'Central account deletion has started and can no longer be cancelled.');
+    }
+    if (deletion.status !== 'scheduled') return;
+
+    transaction.delete(deletionRef);
+    const billing = billingSnapshot.data() || {};
+    if (billingSnapshot.exists && billing.status === 'active' && billing.cancelAtPeriodEnd === true
+      && typeof billing.authorizationCode === 'string' && billing.authorizationCode) {
+      transaction.set(billingRef, { cancelAtPeriodEnd: false, updatedAt: Timestamp.now() }, { merge: true });
+    }
+    cancelled = true;
+  });
+
+  return { status: 'none', cancelled };
+});
+
 exports.updateBakayiseAccountProfile = onCall({ cors: allowedOrigins }, async (request) => {
   const uid = assertSignedIn(request);
+  await assertCentralAccountNotDeleting(uid);
   const displayName = typeof request.data?.displayName === 'string' ? request.data.displayName.trim() : '';
   const phoneNumber = typeof request.data?.phoneNumber === 'string' ? request.data.phoneNumber.trim() : '';
   if (!displayName || displayName.length > 100) {
@@ -1201,6 +1316,112 @@ exports.exchangeProductSignIn = onCall({ cors: allowedOrigins }, async (request)
   } catch (error) {
     console.error(`Could not mint custom sign-in token for ${productId}.`, error);
     throw new HttpsError('failed-precondition', 'This product’s Firebase token signing access is not configured yet. Start the sign-in again later.');
+  }
+});
+
+async function deleteDocumentsForCentralUid(collectionName, uid) {
+  const collectionRef = db.collection(collectionName);
+  while (true) {
+    const snapshot = await collectionRef.where('centralUid', '==', uid).limit(400).get();
+    if (snapshot.empty) return;
+    const batch = db.batch();
+    for (const document of snapshot.docs) batch.delete(document.ref);
+    await batch.commit();
+    if (snapshot.size < 400) return;
+  }
+}
+
+async function deleteCentralAccountFirestoreRecords(uid) {
+  const userDocument = accountRef(uid);
+  const accountSnapshot = await userDocument.get();
+  let email = String(accountSnapshot.data()?.email || '').trim().toLowerCase();
+  if (!email) {
+    try {
+      const user = await getAuth(centralApp).getUser(uid);
+      email = String(user.email || '').trim().toLowerCase();
+    } catch (error) {
+      if (error?.code !== 'auth/user-not-found') throw error;
+    }
+  }
+
+  for (const collectionName of [
+    'productAccountLinks',
+    'supersededProductAccountLinks',
+    'productSignInCodes',
+    'credentialMigrationCodes',
+  ]) {
+    await deleteDocumentsForCentralUid(collectionName, uid);
+  }
+  if (email) {
+    const pendingProductAccountRef = productAccountEmailRef(email);
+    const pendingProductAccount = await pendingProductAccountRef.get();
+    if (pendingProductAccount.exists) await pendingProductAccountRef.delete();
+  }
+
+  // The Firebase Authentication identity is intentionally preserved so it can
+  // continue to sign in to separate product accounts. Only Central Firestore
+  // data, account links, and Central-owned pending sign-in records are removed.
+  await db.recursiveDelete(userDocument);
+}
+
+exports.deleteDueBakayiseCentralAccounts = onSchedule({
+  schedule: '0 0 * * *',
+  timeZone: 'Africa/Johannesburg',
+  region: 'us-central1',
+  maxInstances: 1,
+  timeoutSeconds: 540,
+  memory: '512MiB',
+}, async () => {
+  const cutoff = Timestamp.now();
+  let cursor = null;
+  let deletedCount = 0;
+  let failedCount = 0;
+
+  while (true) {
+    let query = db.collection(ACCOUNT_DELETION_COLLECTION)
+      .where('scheduledAt', '<=', cutoff)
+      .orderBy('scheduledAt')
+      .limit(100);
+    if (cursor) query = query.startAfter(cursor);
+    const page = await query.get();
+    if (page.empty) break;
+    cursor = page.docs[page.docs.length - 1];
+
+    for (const requestSnapshot of page.docs) {
+      const requestRef = requestSnapshot.ref;
+      try {
+        const uid = await db.runTransaction(async (transaction) => {
+          const currentSnapshot = await transaction.get(requestRef);
+          if (!currentSnapshot.exists) return '';
+          const current = currentSnapshot.data() || {};
+          if (current.status !== 'scheduled' && current.status !== 'deleting') return '';
+          if (!current.scheduledAt || current.scheduledAt.toMillis() > Date.now()) return '';
+          if (current.status === 'scheduled') {
+            transaction.update(requestRef, {
+              status: 'deleting',
+              deletionStartedAt: Timestamp.now(),
+              updatedAt: Timestamp.now(),
+            });
+          }
+          return typeof current.uid === 'string' && current.uid ? current.uid : requestRef.id;
+        });
+        if (!uid) continue;
+        await deleteCentralAccountFirestoreRecords(uid);
+        await requestRef.delete();
+        deletedCount += 1;
+      } catch (error) {
+        failedCount += 1;
+        console.error('A scheduled Bakayise Central account deletion failed and will be retried.', {
+          code: typeof error?.code === 'string' ? error.code : 'unknown',
+        });
+      }
+    }
+
+    if (page.size < 100) break;
+  }
+
+  if (deletedCount || failedCount) {
+    console.info('Completed the daily Bakayise Central account deletion check.', { deletedCount, failedCount });
   }
 });
 
