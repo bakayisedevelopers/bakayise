@@ -7,15 +7,15 @@ export interface PageMetadata {
 
 export const PAGE_METADATA: Record<string, PageMetadata> = {
   '/': {
-    title: 'Bakayise | Independent Digital Products and Platforms',
+    title: 'Bakayise | Find the solutions you need',
     description:
-      'Bakayise is a parent brand for independent digital products and platforms, operated by Jabu Msiza in South Africa.',
+      'Search for services, jobs, opportunities, and practical information with guided help from Bakayise. We start with Bakayise services and search the web for more options.',
     path: '/',
   },
   '/about': {
     title: 'About Bakayise | Independent Product Portfolio',
     description:
-      'Learn how Bakayise brings distinct digital products and platforms together under an independently operated parent brand.',
+      'Learn how Bakayise Central helps people find services, jobs, opportunities, and practical information.',
     path: '/about',
   },
   '/products': {
@@ -60,6 +60,24 @@ export const PAGE_METADATA: Record<string, PageMetadata> = {
     title: 'Bakayise Account | Sign in and manage product access',
     description: 'Sign in to your Bakayise identity and access the independent products in the Bakayise portfolio.',
     path: '/account',
+    robots: 'noindex,nofollow',
+  },
+  '/chat': {
+    title: 'Bakayise Chat | Guided help',
+    description: 'Continue your Bakayise guided search conversation.',
+    path: '/chat',
+    robots: 'noindex,nofollow',
+  },
+  '/account/subscription': {
+    title: 'Subscription and Billing | Bakayise',
+    description: 'Manage your Bakayise search plan and review recent payments.',
+    path: '/account/subscription',
+    robots: 'noindex,nofollow',
+  },
+  '/account/subscription/checkout': {
+    title: 'Bakayise Plus Checkout',
+    description: 'Review Bakayise Plus pricing and continue to secure Paystack checkout.',
+    path: '/account/subscription/checkout',
     robots: 'noindex,nofollow',
   },
 };

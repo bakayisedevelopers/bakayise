@@ -6,10 +6,11 @@
     "node": "22"
   },
   "scripts": {
-    "lint": "node --check index.js",
+    "lint": "node --check index.js && node --check assistantSearch.js",
     "test": "node --test productSessionClaims.test.js productSessionVerification.test.js productIdentityEligibility.test.js productWorkspaceMembership.test.js"
   },
   "dependencies": {
+    "@google/genai": "^2.32.0",
     "firebase-admin": "^13.6.0",
     "firebase-functions": "^6.4.0"
   }

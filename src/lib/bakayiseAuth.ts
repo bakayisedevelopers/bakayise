@@ -252,7 +252,21 @@ export async function initializeBakayiseAccountClient(requestedSessionId?: strin
       if (!updatedIdentity) throw new Error('Bakayise could not refresh the updated account profile.');
       return { ...updatedIdentity, phoneNumber: result.data.phoneNumber };
     },
+    callFunction: async <TResponse = unknown>(name: string, data?: unknown): Promise<TResponse> => {
+      if (!/^[A-Za-z][A-Za-z0-9]{2,100}$/.test(name)) throw new Error('That Bakayise action is unavailable.');
+      const callable = httpsCallable<unknown, TResponse>(functions, name);
+      const result = await callable(data);
+      return result.data;
+    },
   };
+}
+
+export async function callBakayisePublicFunction<TResponse = unknown>(name: string, data?: unknown): Promise<TResponse> {
+  if (!/^[A-Za-z][A-Za-z0-9]{2,100}$/.test(name)) throw new Error('That Bakayise action is unavailable.');
+  const app = getConfiguredApp(getActiveBakayiseAccountSessionId());
+  const callable = httpsCallable<unknown, TResponse>(getFunctions(app, functionsRegion), name);
+  const result = await callable(data);
+  return result.data;
 }
 
 /**

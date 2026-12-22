@@ -20,7 +20,7 @@ export const Hero: React.FC<HeroProps> = ({ featuredCount, categoryCount }) => {
     },
     {
       figure: '01',
-        label: 'Parent Brand',
+        label: 'Bakayise Central',
         detail: 'Independently operated',
     },
     {
@@ -42,7 +42,7 @@ export const Hero: React.FC<HeroProps> = ({ featuredCount, categoryCount }) => {
             className="font-display font-bold text-[#0F1B24] tracking-tight text-balance leading-[1.08]"
             style={{ fontSize: 'clamp(2.25rem, 4vw, 3.65rem)' }}
           >
-            Independent digital products, brought together under one parent brand.
+            A guided way to find the help you need.
           </h1>
 
           <p className="mt-6 text-base lg:text-lg text-slate-600 leading-relaxed max-w-[62ch]">

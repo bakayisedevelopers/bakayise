@@ -44,14 +44,13 @@ export const ProductDirectory: React.FC<ProductDirectoryProps> = ({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
           <div className="max-w-2xl">
             <p className="text-xs font-medium text-[#007A87] mb-2">
-              Product Portfolio · Bakayise Parent Brand
+              Bakayise services and products
             </p>
             <h2 className="font-display text-3xl lg:text-4xl font-bold text-[#0F1B24] tracking-tight text-balance">
-              Products Under Bakayise
+              Explore Bakayise
             </h2>
             <p className="mt-3 text-base text-slate-600 leading-relaxed">
-              Browse independent digital products and platforms presented under the Bakayise
-              parent brand. Each product has its own dedicated website.
+              Browse the digital products and platforms Bakayise is building. Each product has its own dedicated website and purpose.
             </p>
           </div>
 

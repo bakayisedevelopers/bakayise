@@ -11,9 +11,9 @@ export const GroupStructure: React.FC<GroupStructureProps> = ({ products }) => {
   const pillars = [
     {
       number: '01.',
-      title: 'A parent brand',
+      title: 'Bakayise Central',
       description:
-        'Bakayise is the umbrella brand used to present a portfolio of distinct digital products and platforms. It is currently operated by an individual.',
+        'Bakayise Central guides people toward services, jobs, opportunities, and practical information. It is currently operated by an individual.',
     },
     {
       number: '02.',
@@ -37,10 +37,10 @@ export const GroupStructure: React.FC<GroupStructureProps> = ({ products }) => {
           <div className="lg:col-span-5 space-y-8">
             <div>
               <p className="text-xs font-medium text-[#007A87] mb-2">
-                Portfolio Architecture · Umbrella Model
+                Bakayise Central · Guided Help
               </p>
               <h2 className="font-display text-3xl lg:text-4xl font-bold text-[#0F1B24] tracking-tight text-balance">
-                Independent products under one parent brand
+                Find a useful next step
               </h2>
               <p className="mt-4 text-base text-slate-600 leading-relaxed">
                 Bakayise brings distinct digital products together in one portfolio while each
@@ -86,7 +86,7 @@ export const GroupStructure: React.FC<GroupStructureProps> = ({ products }) => {
                         Bakayise
                       </div>
                       <div className="text-xs text-slate-500">
-                        Individually Operated Parent Brand
+                        Individually Operated Bakayise
                       </div>
                     </div>
                   </div>
@@ -123,7 +123,7 @@ export const GroupStructure: React.FC<GroupStructureProps> = ({ products }) => {
               </div>
 
               <div className="mt-4 text-center text-xs text-slate-500">
-                Featured products presented under the Bakayise parent brand.
+                Featured products developed and operated through Bakayise.
               </div>
             </div>
           </div>

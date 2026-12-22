@@ -1220,3 +1220,5 @@ exports.cleanExpiredAccountCodes = onSchedule({ schedule: 'every 24 hours', time
     if (deleted) console.info(`Removed ${deleted} expired account codes from ${collectionName}.`);
   }
 });
+
+Object.assign(exports, require('./assistantSearch'));

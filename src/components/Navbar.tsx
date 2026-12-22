@@ -20,6 +20,8 @@ export const Navbar: React.FC = () => {
   const [activeAccount, setActiveAccount] = useState<BakayiseAccountIdentity | null>(null);
   const [activeSessionId, setActiveSessionId] = useState('primary');
   const [accountSessions, setAccountSessions] = useState<Array<{ sessionId: string; identity: BakayiseAccountIdentity }>>([]);
+  const [accountPlan, setAccountPlan] = useState<{ plan: 'free' | 'plus'; status: string } | null>(null);
+  const [accountPlanLoading, setAccountPlanLoading] = useState(false);
   const launcherRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
@@ -75,6 +77,22 @@ export const Navbar: React.FC = () => {
     return () => { disposed = true; unsubscribe?.(); };
   }, []);
 
+  useEffect(() => {
+    if (!accountMenuOpen || !activeAccount) return undefined;
+    let cancelled = false;
+    setAccountPlanLoading(true);
+    void import('../lib/bakayiseAuth').then(async (authModule) => {
+      const client = await authModule.initializeBakayiseAccountClient(activeSessionId);
+      const result = await client.callFunction<{ subscription: { plan: 'free' | 'plus'; status: string } }>('getBakayiseAssistantDashboard');
+      if (!cancelled) setAccountPlan(result.subscription);
+    }).catch(() => {
+      if (!cancelled) setAccountPlan(null);
+    }).finally(() => {
+      if (!cancelled) setAccountPlanLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [accountMenuOpen, activeAccount?.uid, activeSessionId]);
+
   const selectAccountSession = (sessionId: string) => {
     void import('../lib/bakayiseAuth').then(async (authModule) => {
       const client = await authModule.initializeBakayiseAccountClient(sessionId);
@@ -86,6 +104,7 @@ export const Navbar: React.FC = () => {
       authModule.setActiveBakayiseAccountSessionId(sessionId);
       setActiveSessionId(sessionId);
       setActiveAccount(identity);
+      window.dispatchEvent(new CustomEvent('bakayise-account-changed', { detail: { sessionId } }));
       setAccountMenuOpen(false);
     }).catch(() => {});
   };
@@ -102,6 +121,7 @@ export const Navbar: React.FC = () => {
         authModule.setActiveBakayiseAccountSessionId(next.sessionId);
         setActiveSessionId(next.sessionId);
         setActiveAccount(next.identity);
+        window.dispatchEvent(new CustomEvent('bakayise-account-changed', { detail: { sessionId: next.sessionId } }));
       } else {
         setActiveAccount(null);
         window.location.assign('/account');
@@ -111,10 +131,7 @@ export const Navbar: React.FC = () => {
   };
 
   const navLinks = [
-    { label: 'Products', href: '/products' },
-    { label: 'About', href: '/about' },
-    { label: 'Konnector', href: '/products/konnector' },
-    { label: 'Contact', href: '/contact' },
+    { label: 'Pricing', href: '/#pricing' },
   ];
 
   return (
@@ -136,10 +153,10 @@ export const Navbar: React.FC = () => {
           </span>
         </a>
 
-        {/* Zone 2: 4 concise single-line nav links */}
+        {/* Bakayise Central navigation */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600"
+          className="flex items-center gap-3 text-xs font-semibold text-slate-600 sm:gap-6 sm:text-sm"
         >
           {navLinks.map((link) => (
             <a
@@ -231,6 +248,7 @@ export const Navbar: React.FC = () => {
                     </button>}
                   </div>
                   <a href="/account" role="menuitem" className="mt-4 flex w-full items-center justify-center rounded-full border border-[#B9DAD6] bg-white px-4 py-2.5 text-xs font-semibold text-[#00636c] transition hover:bg-[#E8F5F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]">Manage your Bakayise account</a>
+                  <a href="/account/subscription" role="menuitem" className="mt-2 flex items-center justify-between rounded-xl border border-[#DCE9E7] bg-white px-3 py-2.5 transition hover:bg-[#F8FBFA]"><span><span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Subscription</span><span className="mt-0.5 block text-xs font-semibold text-[#284950]">{accountPlanLoading ? 'Loading your plan…' : accountPlan ? `${accountPlan.plan === 'plus' ? 'Bakayise Plus' : 'Free plan'}${accountPlan.status === 'past_due' ? ' · payment due' : ''}` : 'Manage your plan'}</span></span><span className="text-[10px] font-semibold text-[#08717C]">Manage</span></a>
                 </div>
 
                 {accountSessions.length > 1 && accountsExpanded && <div id="bakayise-saved-account-list" className="border-b border-slate-100 py-3">
@@ -251,9 +269,8 @@ export const Navbar: React.FC = () => {
                 </div>
 
                 <div className="border-t border-slate-100 py-2">
-                  <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Explore Bakayise</p>
+                  <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Bakayise Central</p>
                   {navLinks.map((link) => <a key={link.href} href={link.href} role="menuitem" className="block rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-[#F3FAF9]">{link.label}</a>)}
-                  <a href="/contact" role="menuitem" className="mt-1 block rounded-xl border border-[#D6E8E6] px-3 py-2.5 text-xs font-semibold text-[#00636c] transition hover:bg-[#F3FAF9]">Partner inquiry</a>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">

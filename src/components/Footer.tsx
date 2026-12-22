@@ -27,8 +27,14 @@ export const Footer: React.FC = () => {
             <a href="/account" className="hover:text-[#0F1B24] transition-colors">
               Bakayise account
             </a>
+            <a href="/account/subscription" className="hover:text-[#0F1B24] transition-colors">
+              Subscription
+            </a>
+            <a href="/#pricing" className="hover:text-[#0F1B24] transition-colors">
+              Pricing
+            </a>
             <a href="/about" className="hover:text-[#0F1B24] transition-colors">
-              About
+              About Bakayise Central
             </a>
             <a href="/privacy" className="hover:text-[#0F1B24] transition-colors">
               Privacy

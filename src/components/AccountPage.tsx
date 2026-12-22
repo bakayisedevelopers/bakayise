@@ -18,6 +18,8 @@ const PRODUCT_LABELS: Record<string, string> = {
 
 const CREDENTIAL_MIGRATION_SESSION_KEY = 'bakayise-credential-migration';
 const ACCOUNT_RETURN_ORIGINS = new Set([
+  'https://bakayise.com',
+  'https://www.bakayise.com',
   'https://konnector.bakayise.com',
   'https://admin.konnector.bakayise.com',
   'https://bakayise-konnector.web.app',
@@ -262,6 +264,7 @@ export const AccountPage: FC = () => {
     setShowAccountChooser(false);
     setAddingAccount(false);
     setStatus('signed-in');
+    if (accountReturnUrl) window.setTimeout(() => window.location.assign(accountReturnUrl), 500);
   });
 
   const addAccount = (nextMode: 'sign-in' | 'sign-up') => runAction('add-account', async () => {
@@ -297,12 +300,17 @@ export const AccountPage: FC = () => {
     try {
       if (mode === 'sign-up') {
         await client.createWithEmail(name, email, password);
-        setNotice('Account created. Check your inbox to verify your email address.');
+        setNotice(accountReturnUrl ? 'Your account is ready. Returning to Bakayise…' : 'Account created. Check your inbox to verify your email address.');
+        if (accountReturnUrl) window.setTimeout(() => window.location.assign(accountReturnUrl), 700);
       } else if (mode === 'reset') {
         await client.sendPasswordReset(email);
         setNotice('Password reset instructions have been sent if an account exists for that email.');
       } else {
         await client.signInWithEmail(email, password);
+        if (accountReturnUrl) {
+          setNotice('Signed in. Returning to Bakayise…');
+          window.setTimeout(() => window.location.assign(accountReturnUrl), 500);
+        }
       }
     } catch (error) {
       const { getBakayiseAuthErrorMessage } = await import('../lib/bakayiseAuth');
@@ -367,6 +375,10 @@ export const AccountPage: FC = () => {
     if (googleIdentity) {
       setIdentity(googleIdentity);
       setStatus('signed-in');
+      if (accountReturnUrl) {
+        setNotice('Signed in. Returning to Bakayise…');
+        window.setTimeout(() => window.location.assign(accountReturnUrl), 500);
+      }
     }
   });
   const signOut = () => runAction('sign-out', async () => {

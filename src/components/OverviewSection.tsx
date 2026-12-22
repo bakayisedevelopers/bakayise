@@ -10,7 +10,7 @@ export const OverviewSection: React.FC = () => {
               Why Bakayise · Shared Accountability
             </p>
             <h2 className="font-display text-3xl lg:text-4xl font-bold text-white tracking-tight text-balance">
-              Distinct products under an independently operated parent brand
+              Guided help for services, jobs, opportunities, and information
             </h2>
             <p className="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed tracking-[0.01em]">
               Bakayise is a trading name and portfolio brand operated by an individual. Each
@@ -41,8 +41,7 @@ export const OverviewSection: React.FC = () => {
                 Operated by an individual
               </h3>
               <p className="mt-2 text-sm text-slate-300 leading-relaxed">
-                Bakayise is not currently registered as a company. It serves as the parent brand
-                for a portfolio of distinct digital products and platforms.
+                Bakayise is a trading name operated by Jabu Msiza, an individual based in South Africa.
               </p>
             </div>
 

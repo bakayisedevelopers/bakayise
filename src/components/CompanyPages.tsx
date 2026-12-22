@@ -4,12 +4,14 @@ import { BUSINESS_DETAILS } from '../data/business';
 import { BAKAYISE_PRODUCTS } from '../data/products';
 import { Footer } from './Footer';
 import { Navbar } from './Navbar';
+import { SupportChatWidget } from './SupportChatWidget';
 
 const PageFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-[#0F1B24]">
     <Navbar />
     <main className="flex-1">{children}</main>
     <Footer />
+    <SupportChatWidget />
   </div>
 );
 
@@ -31,21 +33,23 @@ const PageIntro: React.FC<{ eyebrow: string; title: string; children: React.Reac
 
 export const AboutPage: React.FC = () => (
   <PageFrame>
-    <PageIntro eyebrow="About Bakayise" title="A parent brand for independent digital products">
-      Bakayise is an independently operated digital product and platform business. It is the
-      parent brand used to bring distinct products together while each product serves its own
-      audience and purpose.
+    <PageIntro eyebrow="About Bakayise Central" title="A guided way to find the help you need">
+      Bakayise Central began with a practical question: what if finding help started with one clear conversation? We are building a place where people can describe a problem and get guided toward useful services, jobs, opportunities, and information.
     </PageIntro>
     <section className="max-w-[960px] mx-auto px-6 lg:px-8 py-12 lg:py-16 space-y-8 text-slate-600 leading-relaxed">
       <div>
-        <h2 className="font-display text-2xl font-bold text-[#0F1B24]">How the portfolio works</h2>
-        <p className="mt-3">Each product has its own name, website, features, and user experience. Bakayise provides a shared parent brand and a public portfolio, while product information and services are presented on each product’s own site.</p>
+        <h2 className="font-display text-2xl font-bold text-[#0F1B24]">Start with the problem</h2>
+        <p className="mt-3">Tell Bakayise what you need in everyday language. Central can suggest relevant Bakayise services first, then look beyond them for local providers, job openings, opportunities, and practical information. If an important detail is missing, it can ask a follow-up question to make the search more useful.</p>
+      </div>
+      <div>
+        <h2 className="font-display text-2xl font-bold text-[#0F1B24]">A more helpful starting point</h2>
+        <p className="mt-3">Our aim is to make it easier to move from a question to a sensible next step. Search results can change and need checking with the original provider or source. Bakayise Central is being developed to guide that process, while individual Bakayise products continue to serve their own specific needs.</p>
       </div>
       <div>
         <h2 className="font-display text-2xl font-bold text-[#0F1B24]">Who operates Bakayise</h2>
-        <p className="mt-3">Bakayise is a trading name and parent brand operated by Jabu Msiza, an individual based in South Africa. Bakayise is not currently registered as a company.</p>
+        <p className="mt-3">Bakayise is a trading name operated by Jabu Msiza, an individual based in South Africa. Bakayise is not currently registered as a company.</p>
       </div>
-      <p>For details about a specific product, follow its website link in the portfolio.</p>
+      <p>We are building Bakayise Central around clear guidance, useful choices, and practical next steps. If we cannot provide a solution ourselves, we aim to help you find a relevant one elsewhere.</p>
     </section>
   </PageFrame>
 );

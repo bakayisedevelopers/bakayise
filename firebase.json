@@ -25,6 +25,18 @@
     ],
     "rewrites": [
       {
+        "source": "/chat",
+        "destination": "/chat/index.html"
+      },
+      {
+        "source": "/account/subscription/checkout",
+        "destination": "/account/subscription/checkout/index.html"
+      },
+      {
+        "source": "/account/subscription",
+        "destination": "/account/subscription/index.html"
+      },
+      {
         "source": "/about",
         "destination": "/about/index.html"
       },

@@ -2,6 +2,7 @@ import React from 'react';
 import { BUSINESS_DETAILS } from '../data/business';
 import { Footer } from './Footer';
 import { Navbar } from './Navbar';
+import { SupportChatWidget } from './SupportChatWidget';
 
 const LAST_UPDATED = '19 December 2026';
 const privacyEmail = `mailto:${BUSINESS_DETAILS.email}?subject=Privacy%20or%20data%20request`;
@@ -39,6 +40,7 @@ const LegalPageLayout: React.FC<{
       </article>
     </main>
     <Footer />
+    <SupportChatWidget />
   </div>
 );
 
@@ -53,7 +55,7 @@ export const PrivacyPage: React.FC = () => (
   <LegalPageLayout
     eyebrow="Bakayise policies"
     title="Privacy policy"
-    description={<>Last updated: {LAST_UPDATED}. This notice explains how the Bakayise parent website and Bakayise Central handle personal information. We aim to process it lawfully, fairly, and transparently in line with South Africa’s Protection of Personal Information Act 4 of 2013 (POPIA).</>}
+    description={<>Last updated: {LAST_UPDATED}. This notice explains how bakayise.com and Bakayise Central handle personal information. We aim to process it lawfully, fairly, and transparently in line with South Africa’s Protection of Personal Information Act 4 of 2013 (POPIA).</>}
   >
     <div className="rounded-xl border border-[#B9DAD6] bg-[#F3FAF9] p-5">
       <p className="font-semibold text-[#0F1B24]">In short</p>
@@ -81,7 +83,7 @@ export const PrivacyPage: React.FC = () => (
     <Section title="3. Why we use information and our lawful grounds">
       <p>We use information to create and secure an account; authenticate you; remember the account you selected; link a product account only when the required identity checks pass; provide profile and account functions you request; answer enquiries; protect the service; investigate misuse; and meet legal obligations.</p>
       <p className="mt-2">Under POPIA, the lawful ground depends on the activity. It may be that processing is needed to provide a service you request or take steps at your request, to meet a legal duty, to protect a legitimate interest such as account security, or because you have given consent where consent is required. If processing relies on consent, you may withdraw it; withdrawal does not make earlier lawful processing unlawful.</p>
-      <p className="mt-2">The parent website currently does not use advertising pixels or an analytics service. We do not sell personal information or share it with third parties for their own direct marketing.</p>
+      <p className="mt-2">The Bakayise website currently does not use advertising pixels or an analytics service. We do not sell personal information or share it with third parties for their own direct marketing.</p>
     </Section>
 
     <Section title="4. Account linking and product information">
@@ -96,30 +98,41 @@ export const PrivacyPage: React.FC = () => (
       <p className="mt-2">We may disclose information to a service provider acting on our instructions, when you direct us to connect a product, when required by law, or when reasonably necessary to protect a person’s rights or the security of the service. We require service providers to protect information and use it only for the services they provide to us.</p>
     </Section>
 
-    <Section title="6. International processing">
+    <Section title="6. Bakayise guided search, AI, and location">
+      <p>The Bakayise homepage includes a guided search assistant and an automated support chat. If you use guided search, we process the questions and follow-up messages you submit, generated answers, and links to web sources. Search threads are stored under the signed-in Bakayise account so you can return to them. If you use support chat, the messages are sent to Google Cloud Vertex AI to generate a reply; Bakayise does not save the support conversation, but keeps a hashed network identifier and recent request times for abuse prevention and deletes inactive limits daily. Google processes prompts under its applicable terms and privacy notices. Do not include information you are not authorized to share.</p>
+      <p className="mt-2">You may attach a PDF, plain text CV, or JPG, PNG, WebP, or GIF image to request job matching or help with a visual. The file is sent to the AI service for that request and the original file is not stored by Bakayise. The conversation may retain a note that an attachment was included, but not the raw file. Avoid including identity numbers, bank details, medical information, or other details that are not needed for the search. AI results can be incomplete or inaccurate; verify job postings, providers, prices, eligibility, and availability directly before relying on them.</p>
+      <p className="mt-2">Location is optional. When you load the guided search, your browser may ask whether it can share an approximate location. If you allow it, we send the approximate location with a search to help find nearby options. We do not save those coordinates in search history. You can deny the request or search without sharing location.</p>
+    </Section>
+
+    <Section title="7. Payments and subscriptions">
+      <p>The guided search offers a free plan and an optional Bakayise Plus subscription at R20 per month. The free plan currently allows two search threads per account and up to 20 messages sent by you in each thread. Plus allows unlimited search threads and messages while the subscription is active. Prices and limits are shown before purchase and may be updated with notice.</p>
+      <p className="mt-2">Paystack processes card checkout and recurring payments. Bakayise does not receive or store your full card number or CVV. To support recurring billing, the server may keep a Paystack authorization reference and limited card display details such as brand and last four digits in protected account records. You can ask to cancel from the pricing area; cancellation takes effect at the end of the paid period. Failed renewals may pause Plus access until payment is resolved. Paystack’s privacy notice and terms also apply.</p>
+    </Section>
+
+    <Section title="8. International processing">
       <p>Our cloud and sign-in providers may store or process information in South Africa or another country, depending on their infrastructure and service configuration. Where personal information is transferred outside South Africa, we will use a transfer ground and safeguards required by POPIA, such as an adequate level of protection or an applicable agreement. You can contact us for more information about a transfer relevant to your account.</p>
     </Section>
 
-    <Section title="7. How long we keep information">
+    <Section title="9. How long we keep information">
       <p>We keep personal information only for as long as it is reasonably needed for the purpose for which it was collected, for account security and continuity, or to meet legal, accounting, dispute-resolution, or enforcement requirements. When it is no longer needed, we will delete it, de-identify it, or securely dispose of it where practicable.</p>
       <p className="mt-2">One-time handoff codes are short-lived and stored in protected form. Account-link records remain while needed to provide and secure the link. Some account or transaction records may need to be retained after a deletion request where the law permits or requires it. See <a href="/data-deletion">Privacy requests and data deletion</a> for how to make a request.</p>
     </Section>
 
-    <Section title="8. Security">
+    <Section title="10. Security">
       <p>We use access controls, server-side identity checks, restricted database permissions, secure transport, and other reasonable technical and organizational measures to protect information. Access is limited to people and service providers who need it for an authorized purpose. No website or storage system can be guaranteed completely secure, so please protect your email account and sign out of shared devices.</p>
     </Section>
 
-    <Section title="9. Your rights under POPIA">
+    <Section title="11. Your rights under POPIA">
       <p>Subject to the conditions and exceptions in POPIA, you may ask whether we hold information about you, request access to it, ask us to correct or delete information that is inaccurate or no longer lawfully needed, object to certain processing, and withdraw consent where consent is the basis. You may also complain to the Information Regulator if you believe your information has been handled unlawfully.</p>
       <p className="mt-2">To exercise a right, use our <a href="/data-deletion">Privacy requests and data deletion</a> page or contact us using the details below. We may need to verify your identity before acting. We will explain if a legal exception or another person’s rights prevent us from fully meeting a request.</p>
       <p className="mt-2">You may contact the South African Information Regulator through <a href="https://inforegulator.org.za/" target="_blank" rel="noreferrer">inforegulator.org.za</a>.</p>
     </Section>
 
-    <Section title="10. Children’s information">
+    <Section title="12. Children’s information">
       <p>Where a Bakayise product is intended for or used by children, the product must provide the relevant age, guardian, and consent information. Where POPIA requires authorization from a parent or competent person before processing a child’s personal information, we will require that authorization. A parent or guardian who has a concern about information held through Central may contact us.</p>
     </Section>
 
-    <Section title="11. Updates to this policy">
+    <Section title="13. Updates to this policy">
       <p>We may update this policy when our services, technology, or legal duties change. The current version and its update date will be published on this page. If a change materially affects how we use information, we will provide further notice where required.</p>
     </Section>
 
@@ -154,29 +167,39 @@ export const TermsPage: React.FC = () => (
       <p className="mt-2">Other products also have their own features, policies, and availability. Before using a product, review its current terms and privacy notice. If a product offers a paid service, its price, billing, cancellation, and refund terms will be presented separately before purchase.</p>
     </Section>
 
-    <Section title="5. Third-party services and platform rules">
+    <Section title="5. Guided search and AI results">
+      <p>The Bakayise guided search can suggest services, jobs, opportunities, and information using AI and current web search. Answers and listings may be incomplete, out of date, or incorrect. Bakayise does not guarantee that an external job, service provider, price, vacancy, or opportunity is genuine, available, suitable, or safe. Check details directly with the source and make your own decision before applying, booking, paying, or sharing further information. The assistant does not apply for jobs or make bookings on your behalf and does not provide professional legal, medical, or financial advice.</p>
+      <p className="mt-2">You are responsible for having the right to submit messages and attachments. Do not upload another person’s CV or confidential information without permission. A CV may be sent to Google Cloud Vertex AI for the requested matching answer; the original attachment is not retained by Bakayise. See our <a href="/privacy">Privacy policy</a> for details.</p>
+    </Section>
+
+    <Section title="6. Subscription, recurring payment, and cancellation">
+      <p>Bakayise Plus is R20 per month and renews monthly through Paystack using the card authorization you approve at checkout. Paystack processes card details; Bakayise does not store your full card number or CVV. You may cancel at any time from the pricing area. Cancellation stops the next renewal and normally leaves Plus active until the current paid period ends. If a payment fails, Plus features may be paused until payment is resolved. The free plan has two search threads per account and up to 20 messages sent by you in each thread.</p>
+      <p className="mt-2">No subscription is created until Paystack confirms the required payment. Refunds and payment disputes are handled in accordance with applicable law and Paystack’s payment process. Contact Bakayise if you believe a payment is incorrect.</p>
+    </Section>
+
+    <Section title="7. Third-party services and platform rules">
       <p>Authentication, hosting, payments, or integrations may rely on providers such as Google, Firebase, Meta, or Paystack. Their services are governed by their own terms and privacy notices. You must comply with the relevant provider and platform rules when you connect an account or use an integration.</p>
       <p className="mt-2">A link to a third-party service does not mean Bakayise controls, endorses, or guarantees that service. Meta does not sponsor, endorse, or administer Bakayise unless Meta expressly states otherwise. We do not claim Meta approval, certification, or partnership.</p>
     </Section>
 
-    <Section title="6. Ownership and feedback">
+    <Section title="8. Ownership and feedback">
       <p>Bakayise and its licensors retain rights in the website, its design, text, software, and branding, except for content owned by others. You may not copy or use these materials beyond what the law permits or what we authorize in writing. If you send product suggestions, you allow us to consider and use them without payment, provided this does not transfer your personal information or ownership of your separate work.</p>
     </Section>
 
-    <Section title="7. Changes, suspension, and account closure">
+    <Section title="9. Changes, suspension, and account closure">
       <p>We may update or suspend the website or Central functions for maintenance, security, legal compliance, or operational reasons. We may restrict access where there is a credible security risk, misuse, or legal requirement. We will act reasonably and provide notice where practicable. You may stop using the service and request account deletion as described in our <a href="/data-deletion">Privacy requests and data deletion</a> page.</p>
     </Section>
 
-    <Section title="8. Disclaimers and limits">
-      <p>We take reasonable care to keep the website information current, but product descriptions are general information and may change. To the extent permitted by law, the parent website and Central functions are provided without a guarantee that they will always be uninterrupted, error-free, or suitable for a particular purpose.</p>
+    <Section title="10. Disclaimers and limits">
+      <p>We take reasonable care to keep the website information current, but product descriptions are general information and may change. To the extent permitted by law, the Bakayise website and Central functions are provided without a guarantee that they will always be uninterrupted, error-free, or suitable for a particular purpose.</p>
       <p className="mt-2">Nothing in these terms removes a right or remedy that cannot lawfully be excluded or limited, including rights under POPIA or the Consumer Protection Act where it applies. To the extent the law permits, Bakayise is not liable for indirect or consequential loss arising from use of this general information website. Product-specific terms will describe any applicable service obligations.</p>
     </Section>
 
-    <Section title="9. Governing law and disputes">
+    <Section title="11. Governing law and disputes">
       <p>These terms are governed by the laws of the Republic of South Africa. If you have a concern, please contact us first so we can try to resolve it. This does not prevent you from using a complaint process or remedy available under law.</p>
     </Section>
 
-    <Section title="10. Changes to these terms">
+    <Section title="12. Changes to these terms">
       <p>We may revise these terms to reflect changes to the site, products, or law. The updated version and date will appear here. Continued use after the effective date means you accept the revised terms, to the extent permitted by law. If you do not agree, stop using the affected service.</p>
     </Section>
 
@@ -197,7 +220,7 @@ export const CookieNoticePage: React.FC = () => (
     </Section>
     <Section title="Third-party requests">
       <p>If you choose Google sign-in, Google may use its own cookies and similar technologies on its sign-in pages. The website loads some typefaces from Google Fonts, which may send technical request details such as your IP address to Google. Google’s policies apply to its own processing.</p>
-      <p className="mt-2">The Bakayise parent website currently does not use advertising cookies, advertising pixels, or an analytics service.</p>
+      <p className="mt-2">The Bakayise website currently does not use advertising cookies, advertising pixels, or an analytics service.</p>
     </Section>
     <Section title="Your choices">
       <p>You can clear or block browser storage in your browser settings. If you do, account persistence, saved account switching, or sign-in may not work correctly. You can sign out of the account menu to end the active Bakayise session on this device.</p>
@@ -212,7 +235,7 @@ export const DataRightsPage: React.FC = () => (
   <LegalPageLayout
     eyebrow="POPIA and data requests"
     title="Privacy requests and data deletion"
-    description={<>Last updated: {LAST_UPDATED}. You can use this page to request access to, correction of, or deletion of personal information handled by Bakayise Central and the parent website.</>}
+    description={<>Last updated: {LAST_UPDATED}. You can use this page to request access to, correction of, or deletion of personal information handled by Bakayise Central and bakayise.com.</>}
   >
     <Section title="How to make a request">
       <p>Email <a href={privacyEmail}>{BUSINESS_DETAILS.email}</a> with the subject “Privacy or data deletion request.” Tell us the email address used for your Bakayise account, the product or workspace involved, what information or action you are asking about, and a safe way to contact you.</p>
