@@ -290,7 +290,7 @@ export const ProductDirectory: React.FC<ProductDirectoryProps> = ({
 
         <div className="mt-8 pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
           <span>
-            Konnector, Assistant, Examifying, and Uncedo are featured in the Bakayise portfolio.
+            Konnector, Examifying, Uncedo, and Ndarama are featured in the Bakayise portfolio.
           </span>
           <a
             href="/contact"

@@ -21,7 +21,7 @@ export const PAGE_METADATA: Record<string, PageMetadata> = {
   '/products': {
     title: 'Products | Bakayise Digital Portfolio',
     description:
-      'Explore Konnector, Assistant, Examifying, and Uncedo, independent products presented in the Bakayise portfolio.',
+      'Explore Konnector, Examifying, Uncedo, and Ndarama, independent products presented in the Bakayise portfolio.',
     path: '/products',
   },
   '/products/konnector': {

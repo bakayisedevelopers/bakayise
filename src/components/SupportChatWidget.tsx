@@ -99,10 +99,9 @@ export function SupportChatWidget() {
           <p className="mt-2 px-1 text-[10px] text-slate-400">AI-generated support. Don’t send passwords, card details, or verification codes.</p>
         </form>
       </section>}
-      <button type="button" onClick={() => setOpen((current) => !current)} aria-label={open ? 'Close Bakayise support chat' : 'Chat with Bakayise support'} aria-expanded={open} className="group relative inline-flex h-14 items-center gap-2.5 rounded-full border border-white/70 bg-[#087E88] px-4 text-white shadow-[0_12px_34px_rgba(8,126,136,0.34)] transition hover:-translate-y-0.5 hover:bg-[#066B74] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#B8DEDA]">
+      <button type="button" onClick={() => setOpen((current) => !current)} aria-label={open ? 'Close Bakayise support chat' : 'Chat with Bakayise support'} aria-expanded={open} className="group relative inline-flex h-14 w-14 items-center justify-center rounded-full border border-white/70 bg-[#087E88] p-0 text-white shadow-[0_12px_34px_rgba(8,126,136,0.34)] transition hover:-translate-y-0.5 hover:bg-[#066B74] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#B8DEDA]">
         <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#B3F243]" aria-hidden="true" />
         {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
-        <span className="pr-0.5 text-sm font-semibold">{open ? 'Close' : 'Support'}</span>
       </button>
     </div>
   );

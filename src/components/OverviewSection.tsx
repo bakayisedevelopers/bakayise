@@ -27,9 +27,9 @@ export const OverviewSection: React.FC = () => {
                 Each product runs on its own dedicated platform
               </h3>
               <p className="mt-2 text-sm text-slate-300 leading-relaxed">
-                Whether managing household budgets and prayer lists on Assistant, preparing for
-                exams with Examifying, or booking home and grooming services on Uncedo, users go
-                straight to the product built for that purpose.
+                Whether planning a household or business budget with Ndarama, preparing for exams
+                with Examifying, or booking home and grooming services on Uncedo, users go straight
+                to the product built for that purpose.
               </p>
             </div>
 
@@ -53,8 +53,7 @@ export const OverviewSection: React.FC = () => {
                 A Growing Portfolio
               </h3>
               <p className="mt-2 text-sm text-slate-300 leading-relaxed">
-                Konnector, Assistant, Examifying, and Uncedo are the products currently featured
-                on this website.
+                Konnector, Examifying, Uncedo, and Ndarama are featured on this website.
               </p>
             </div>
           </div>

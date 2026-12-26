@@ -26,10 +26,10 @@ export const Navbar: React.FC = () => {
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const productLogos: Record<string, string> = {
-    'bakayise-assistant': BAKAYISE_LOGO_SRC,
     'bakayise-examifying': '/assets/products/examifying.png',
     'bakayise-konnector': '/assets/products/konnector.svg',
-    'bakayise-uncedo': '/assets/products/uncedo.jpg',
+    'bakayise-uncedo': '/assets/products/uncedo-logo-square.png',
+    'bakayise-ndarama': '/assets/products/ndarama.png',
   };
 
   useEffect(() => {
@@ -186,15 +186,8 @@ export const Navbar: React.FC = () => {
             >
               <Blocks className="h-5 w-5" aria-hidden="true" />
             </button>
-            {productLauncherOpen && <div id="bakayise-product-launcher" className="absolute right-0 top-full z-50 mt-3 w-[min(25rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-[#D6E8E6] bg-white p-3 shadow-[0_18px_55px_rgba(15,27,36,0.18)]" role="menu" aria-label="Bakayise products">
-              <div className="flex items-center justify-between gap-3 px-2 pb-3">
-                <div>
-                  <p className="text-sm font-semibold text-[#0F1B24]">Bakayise products</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">Choose a product to open</p>
-                </div>
-                <span className="rounded-full bg-[#E8F5F3] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#00636c]">Bakayise</span>
-              </div>
-              <div className="grid max-h-[min(62vh,28rem)] grid-cols-2 gap-1 overflow-y-auto rounded-xl bg-[#F7FAFA] p-2 sm:grid-cols-3">
+            {productLauncherOpen && <div id="bakayise-product-launcher" className="absolute right-0 top-full z-50 mt-3 w-fit max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-[#D6E8E6] bg-white p-2 shadow-[0_18px_55px_rgba(15,27,36,0.18)]" role="menu" aria-label="Bakayise products">
+              <div className="grid w-fit max-w-full max-h-[min(62vh,28rem)] grid-cols-[repeat(2,minmax(4.5rem,max-content))] gap-x-0 gap-y-0.5 overflow-y-auto rounded-xl bg-[#F7FAFA] p-1.5 sm:grid-cols-[repeat(3,minmax(4.5rem,max-content))]">
                 {BAKAYISE_PRODUCTS.map((product) => {
                   const productLogo = productLogos[product.id] || BAKAYISE_LOGO_SRC;
                   return <a
@@ -202,17 +195,16 @@ export const Navbar: React.FC = () => {
                     href={`https://${product.website}`}
                     role="menuitem"
                     aria-label={`Open ${product.name}`}
-                    className="group flex min-h-[124px] min-w-0 flex-col items-center justify-start rounded-xl px-2 py-3 text-center transition hover:bg-white hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]"
+                    className="group flex min-h-[72px] min-w-0 flex-col items-center justify-center rounded-lg px-1 py-1 text-center transition hover:bg-white hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]"
                   >
-                    <span className={`mb-2 grid h-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-sm transition-transform group-hover:-translate-y-0.5 ${product.id === 'bakayise-uncedo' ? 'w-16' : 'w-12'}`}>
+                    <span className="mb-1 grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-white p-0.5 shadow-sm transition-transform group-hover:-translate-y-0.5">
                       <img src={productLogo} alt={`${product.name} logo`} className="h-full w-full object-contain" />
                     </span>
                     <span className="max-w-full truncate text-xs font-semibold text-[#0F1B24]">{product.name}</span>
-                    <span className="mt-1 line-clamp-2 text-[10px] leading-4 text-slate-500">{product.tagline}</span>
                   </a>;
                 })}
               </div>
-              <a href="/products" className="mt-2 flex items-center justify-center rounded-xl px-3 py-2.5 text-xs font-semibold text-[#007A87] transition hover:bg-[#F3FAF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]">Browse all products</a>
+              <a href="/products" className="mt-1 flex items-center justify-center rounded-xl px-3 py-2 text-xs font-semibold text-[#007A87] transition hover:bg-[#F3FAF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008B99]">Browse all products</a>
             </div>}
           </div>
 

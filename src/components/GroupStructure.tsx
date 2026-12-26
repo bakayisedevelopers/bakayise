@@ -19,7 +19,7 @@ export const GroupStructure: React.FC<GroupStructureProps> = ({ products }) => {
       number: '02.',
       title: 'Separate product websites',
       description:
-        'Each product operates on its own purpose-built web address—such as assistant.bakayise.com, examifying.bakayise.com, and uncedo.bakayise.com.',
+        'Each product operates on its own purpose-built web address—such as ndarama.bakayise.com, examifying.bakayise.com, and uncedo.bakayise.com.',
     },
     {
       number: '03.',

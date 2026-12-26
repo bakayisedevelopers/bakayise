@@ -29,6 +29,16 @@ const PRODUCT_INFO = Object.freeze({
     ],
   },
   'bakayise-assistant': { origin: 'https://assistant.bakayise.com', callbackPath: '/auth/bakayise/callback' },
+  'bakayise-budget': {
+    projectId: 'bakayise-ndarama',
+    origin: 'https://ndarama.bakayise.com',
+    callbackPath: '/auth/bakayise/callback',
+    callbackOrigins: [
+      'https://ndarama.bakayise.com',
+      'https://bakayise-ndarama.web.app',
+      'https://bakayise-ndarama.firebaseapp.com',
+    ],
+  },
   'bakayise-examifying': {
     projectId: 'examifying',
     origin: 'https://examifying.bakayise.com',
@@ -101,6 +111,7 @@ const KONNECTOR_WORKSPACE_ADMIN_EMAILS = new Set([
 function productLabel(productId) {
   if (productId === 'bakayise-konnector') return 'Konnector';
   if (productId === 'bakayise-examifying') return 'Examifying';
+  if (productId === 'bakayise-budget') return 'Ndarama';
   return 'Bakayise product';
 }
 

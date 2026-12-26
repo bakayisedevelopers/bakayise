@@ -10,6 +10,7 @@ type AccountDeletionStatus = { status: 'none' | 'scheduled' | 'deleting'; reques
 
 const PRODUCT_LABELS: Record<string, string> = {
   'bakayise-assistant': 'Bakayise Assistant',
+  'bakayise-budget': 'Ndarama',
   'bakayise-examifying': 'Examifying',
   'bakayise-konnector': 'Konnector',
   'bakayise-uncedo': 'Uncedo',
@@ -21,6 +22,9 @@ const CREDENTIAL_MIGRATION_SESSION_KEY = 'bakayise-credential-migration';
 const ACCOUNT_RETURN_ORIGINS = new Set([
   'https://bakayise.com',
   'https://www.bakayise.com',
+  'https://ndarama.bakayise.com',
+  'https://bakayise-ndarama.web.app',
+  'https://bakayise-ndarama.firebaseapp.com',
   'https://konnector.bakayise.com',
   'https://admin.konnector.bakayise.com',
   'https://bakayise-konnector.web.app',

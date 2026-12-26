@@ -1,5 +1,5 @@
 export type ProductCategory =
-  | 'Home & Personal'
+  | 'Budgeting & Finance'
   | 'Education & Tutoring'
   | 'Services Marketplace'
   | 'Business Messaging & Integrations';
@@ -19,7 +19,7 @@ export interface BakayiseProduct {
 
 export const PRODUCT_CATEGORIES: ('All' | ProductCategory)[] = [
   'All',
-  'Home & Personal',
+  'Budgeting & Finance',
   'Education & Tutoring',
   'Services Marketplace',
   'Business Messaging & Integrations',
@@ -42,24 +42,6 @@ export const BAKAYISE_PRODUCTS: BakayiseProduct[] = [
       'Build workflows around available third-party APIs',
     ],
     accentHex: '#0F766E',
-  },
-  {
-    id: 'bakayise-assistant',
-    code: 'BKY-02',
-    name: 'Assistant',
-    category: 'Home & Personal',
-    tagline:
-      'Home assistant apps for budget tracking, meal planners, personal notes, and prayer lists.',
-    description:
-      'Assistant brings practical everyday household tools together under one dedicated platform—helping individuals and families manage budgets, plan weekly meals, organize notes, and maintain prayer lists.',
-    website: 'assistant.bakayise.com',
-    audience: 'Households & Individuals',
-    features: [
-      'Household budget & expense planning',
-      'Weekly meal planners & grocery lists',
-      'Personal notes & daily prayer lists',
-    ],
-    accentHex: '#008B99',
   },
   {
     id: 'bakayise-examifying',
@@ -96,5 +78,22 @@ export const BAKAYISE_PRODUCTS: BakayiseProduct[] = [
       'Hairstyles & on-demand local service booking',
     ],
     accentHex: '#D97706',
+  },
+  {
+    id: 'bakayise-ndarama',
+    code: 'BKY-05',
+    name: 'Ndarama',
+    category: 'Budgeting & Finance',
+    tagline: 'A money management app for household and business budgeting.',
+    description:
+      'Ndarama helps households and businesses plan budgets, track income and spending, manage accounts, and work toward their financial goals.',
+    website: 'ndarama.bakayise.com',
+    audience: 'Households & businesses',
+    features: [
+      'Plan household and business budgets',
+      'Track income, expenses, accounts, and funds',
+      'Monitor financial goals and debt progress',
+    ],
+    accentHex: '#C9A13B',
   },
 ];

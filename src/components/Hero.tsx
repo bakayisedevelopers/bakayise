@@ -11,7 +11,7 @@ export const Hero: React.FC<HeroProps> = ({ featuredCount, categoryCount }) => {
     {
       figure: String(featuredCount).padStart(2, '0'),
       label: 'Featured Products',
-      detail: 'Assistant, Examifying & Uncedo',
+      detail: 'Ndarama, Examifying & more',
     },
     {
       figure: String(categoryCount).padStart(2, '0'),
@@ -48,7 +48,7 @@ export const Hero: React.FC<HeroProps> = ({ featuredCount, categoryCount }) => {
           <p className="mt-6 text-base lg:text-lg text-slate-600 leading-relaxed max-w-[62ch]">
             Bakayise is an independently operated digital product and platform business. Its
             portfolio brings together distinct products, each with its own purpose and website,
-            including Konnector, Assistant, Examifying, and Uncedo.
+            including Konnector, Ndarama, Examifying, and Uncedo.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-5">

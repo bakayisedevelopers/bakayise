@@ -11,6 +11,17 @@
 
 The site IDs are confirmed by the Konnector repository and its Firebase Hosting configuration. Both domains are registered as callback origins in the Bakayise central function allowlist.
 
+## Ndarama configuration
+
+- Product ID: `bakayise-budget`
+- Product Firebase project: `bakayise-ndarama`
+- Firebase Hosting origins: `https://ndarama.bakayise.com`, `https://bakayise-ndarama.web.app`, and `https://bakayise-ndarama.firebaseapp.com`
+- Product callback route: `/auth/bakayise/callback`
+
+Ndarama keeps its Auth sessions, Firestore data, and functions in its own Firebase project. Its frontend uses a named Firebase app for Bakayise Central. The browser returns to the exact initiating origin with a short-lived state value; Central exchanges the one-use handoff code server-side and returns custom tokens for both projects. The Ndarama callback validates the state and product, signs in to both Firebase Auth instances, and finalizes an account link through Central's existing callable.
+
+The central function allowlist contains Ndarama's custom domain and Firebase Hosting origins. This does not enable sign-in by itself: Central's `productIntegrations/bakayise-budget` document must be enabled, name `bakayise-ndarama`, and include that project's custom-token signer service account. Central Functions also needs token-signing permission on that service account.
+
 ## Automatic background account connection
 
 Konnector keeps its existing Firebase project, Auth users, Firestore records, workspace roles, and authorization rules. When a verified Konnector session is restored or created, Konnector sends a refreshed product ID token to `connectAuthenticatedProductSession`. Product passwords and provider credentials never leave Konnector.
@@ -33,8 +44,13 @@ Connection is non-blocking and silent. Different legacy product passwords remain
 - In the central Firebase Authentication settings, authorize Konnector's workspace and admin domains.
 - Create the server-controlled `productIntegrations/bakayise-konnector` record with `enabled: true`, `firebaseProjectId: bakayise-konnector`, and the Konnector custom-token signer service account.
 - Configure the cross-project token-signing permission for the central Functions runtime identity.
+- In the Ndarama Firebase Authentication settings, authorize both Hosting domains listed above.
+- Create `productIntegrations/bakayise-budget` with `enabled: true`, `firebaseProjectId: bakayise-ndarama`, and the exact Ndarama custom-token signer service account.
+- Grant the Central Functions runtime identity **Service Account Token Creator** on the Ndarama custom-token signer so it can mint Ndarama sessions. Product token verification uses Firebase's public signing certificates and does not require Firebase Authentication Admin access. Use the runtime identity shown on the deployed Central Functions; do not guess it.
 
 Deploy central `connectAuthenticatedProductSession`, `beginProductSignIn`, and `exchangeProductSignIn` before deploying Konnector clients that use this flow. The enabled integration record and cross-project token-signing permission must remain configured for Konnector.
+
+For Ndarama, deploy the central `beginProductSignIn`, `exchangeProductSignIn`, and `linkAuthenticatedProductAccount` functions after the Ndarama product registry change. Verify the Ndarama integration document and signer permission before testing.
 
 ## Local build variables
 
